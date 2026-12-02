@@ -39,6 +39,9 @@ class Settings:
     log_dir: Path
     request_timeout: float
     watch_interval_sec: int
+    # 서강대 서버 호출 방식. 막히면 .env의 HTTP_USER_AGENT로 바꿀 수 있다.
+    http_user_agent: str = "SogangNewsAgent/0.1 (university contest project)"
+    request_interval: float = 0.5  # 요청 사이 최소 간격(초)
 
     @property
     def db_path(self) -> Path:
@@ -68,6 +71,8 @@ def get_settings() -> Settings:
         log_dir=_path("LOG_DIR", "logs"),
         request_timeout=float(os.getenv("REQUEST_TIMEOUT", "30")),
         watch_interval_sec=int(os.getenv("WATCH_INTERVAL_SEC", "600")),
+        http_user_agent=os.getenv("HTTP_USER_AGENT") or Settings.http_user_agent,
+        request_interval=float(os.getenv("REQUEST_INTERVAL", "0.5")),
     )
 
 

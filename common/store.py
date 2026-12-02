@@ -133,18 +133,19 @@ class Store:
         return json.loads(row["payload"]) if row and row["payload"] else None
 
     # --- 정기 감시 지점 ---------------------------------------
-    def init_watch(self, board: str) -> str:
+    def init_watch(self, board: str, now: str | None = None) -> str:
         """게시판의 기준 시각을 처음 한 번만 기록하고 돌려준다."""
         with self._conn() as c:
             c.execute("INSERT OR IGNORE INTO watch_state (board,baseline_at) VALUES (?,?)",
-                      (board, now_kst()))
+                      (board, now or now_kst()))
             return c.execute("SELECT baseline_at FROM watch_state WHERE board=?", (board,)).fetchone()[0]
 
-    def mark_watch_success(self, board: str, last_article_id: str | None = None) -> None:
+    def mark_watch_success(self, board: str, last_article_id: str | None = None,
+                           now: str | None = None) -> None:
         with self._conn() as c:
             c.execute("UPDATE watch_state SET last_success_at=?, "
                       "last_article_id=COALESCE(?, last_article_id) WHERE board=?",
-                      (now_kst(), last_article_id, board))
+                      (now or now_kst(), last_article_id, board))
 
     def get_watch(self, board: str) -> dict | None:
         with self._conn() as c:

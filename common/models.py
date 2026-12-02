@@ -34,6 +34,7 @@ class ArticleSummary(BaseModel):
     board: Board
     published_date: date            # KST 기준 원문 게시일
     title_ko: str
+    published_at: datetime | None = None  # 원문 게시 시각(KST). 정기 감시가 '이후 게시' 판정에 사용
     first_seen_at: datetime | None = None  # 정기 감시가 처음 발견한 시각
 
 
@@ -45,6 +46,19 @@ class Photo(BaseModel):
     position: int                   # 본문 내 순서
     caption_ko: str | None = None   # 캡션 없음 = None
     caption_en: str | None = None
+
+
+class CollectedArticle(BaseModel):
+    """collector가 상세 페이지에서 가져와 정제한 국문 기사."""
+    article_id: str
+    url: str
+    board: Board
+    title_ko: str
+    published_at: datetime
+    body_html: str                  # 정제된 HTML (합의사항 2-10~2-13)
+    photos: list["Photo"] = Field(default_factory=list)
+    thumbnail_url: str | None = None
+    warnings: list[str] = Field(default_factory=list)  # 표·영상 변환 등 (로그·점검용)
 
 
 class ConfirmItem(BaseModel):
