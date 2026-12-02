@@ -59,7 +59,7 @@ class Watcher:
         new: list[ArticleSummary] = []
         newest_id = None
         for page in range(1, MAX_PAGES + 1):
-            data = self.client.list_page([CONFIG_BY_BOARD[board]], page, self.page_size)
+            data = self.client.list_page(CONFIG_BY_BOARD[board], page, self.page_size)
             items = [parse_list_item(i) for i in data["list"]]
             for a in items:
                 if newest_id is None:

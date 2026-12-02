@@ -21,7 +21,7 @@ def ok(data):
     return httpx.Response(200, json={"statusCode": 200, "responseMessage": "GET SUCCESS", "data": data})
 
 
-def test_list_page_sends_repeated_board_ids_and_project_user_agent(settings):
+def test_list_page_sends_one_board_id_and_project_user_agent(settings):
     seen = {}
 
     def handler(req):
@@ -29,10 +29,10 @@ def test_list_page_sends_repeated_board_ids_and_project_user_agent(settings):
         seen["ua"] = req.headers["user-agent"]
         return ok({"list": [], "hasNextPage": False})
 
-    make_client(handler, settings).list_page([143, 610, 58], 2, 15)
+    make_client(handler, settings).list_page(610, 2, 15)
     assert seen["url"].path == "/api/api/v1/mainKo/BbsData/boardList"
     q = seen["url"].params
-    assert q.get_list("bbsConfigFk") == ["143", "610", "58"]
+    assert q.get_list("bbsConfigFk") == ["610"]
     assert q["pageNum"] == "2" and q["pageSize"] == "15"
     assert seen["ua"] == settings.http_user_agent
     assert "Mozilla" not in seen["ua"]
@@ -42,7 +42,7 @@ def test_http_200_html_error_page_is_a_failure(settings):
     c = make_client(lambda req: httpx.Response(200, text="<html>The page you have requested Is not available.</html>"),
                     settings)
     with pytest.raises(CollectError) as e:
-        c.list_page([143], 1)
+        c.list_page(143, 1)
     assert e.value.kind == "bad_response" and "오류 화면" in str(e.value)
 
 
@@ -60,7 +60,7 @@ def test_retries_server_errors_then_succeeds(settings):
         calls.append(1)
         return httpx.Response(503) if len(calls) < 3 else ok({"list": []})
 
-    assert make_client(handler, settings).list_page([143], 1) == {"list": []}
+    assert make_client(handler, settings).list_page(143, 1) == {"list": []}
     assert len(calls) == 3
 
 
@@ -116,3 +116,14 @@ def test_download_requires_image_content_type_and_sogang_host(settings):
     c2 = make_client(lambda req: httpx.Response(200, content=b"\x89PNG", headers={"content-type": "image/png"}),
                      settings)
     assert c2.download("https://www.sogang.ac.kr/a.png") == (b"\x89PNG", "image/png")
+
+
+def test_ssl_context_trusts_bundled_intermediate_and_still_verifies():
+    import ssl
+
+    from collector.client import make_ssl_context
+
+    ctx = make_ssl_context()
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname  # 검증을 끄지 않는다
+    names = [dict(x[0] for x in c["subject"]).get("commonName") for c in ctx.get_ca_certs()]
+    assert "Sectigo Public Server Authentication CA OV R36" in names

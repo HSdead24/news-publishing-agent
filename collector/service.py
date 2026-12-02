@@ -36,28 +36,31 @@ class CollectorService:
         if (date_to - date_from) > timedelta(days=MAX_RANGE_DAYS - 1):
             raise ValueError(f"조회 기간은 최대 {MAX_RANGE_DAYS}일입니다.")
         boards = boards or list(CONFIG_BY_BOARD)
-        config_ids = [CONFIG_BY_BOARD[b] for b in boards]
-
         found: dict[str, ArticleSummary] = {}
+        for board in boards:  # 서버가 여러 게시판을 한 번에 돌려주지 않아 게시판별로 조회한다
+            for a in self._search_board(board, date_from, date_to):
+                found.setdefault(a.article_id, a)
+        result = sorted(found.values(), key=lambda a: a.published_at or a.published_date, reverse=True)
+        log.info("기간 검색 %s~%s: %d건", date_from, date_to, len(result))
+        return result
+
+    def _search_board(self, board: Board, date_from: date, date_to: date) -> list[ArticleSummary]:
+        out: list[ArticleSummary] = []
         for page in range(1, MAX_PAGES + 1):
-            data = self.client.list_page(config_ids, page, self.page_size)
+            data = self.client.list_page(CONFIG_BY_BOARD[board], page, self.page_size)
             items = [parse_list_item(i) for i in data["list"]]
             for a in items:
-                if date_from <= a.published_date <= date_to and a.article_id not in found:
-                    found[a.article_id] = a
+                if date_from <= a.published_date <= date_to:
+                    out.append(a)
                     self.store.upsert_article(a.article_id, a.url, a.board.value,
                                               a.published_date.isoformat(), a.title_ko)
             # 최신순이므로, 한 페이지의 글이 모두 시작일보다 오래되면 더 볼 필요가 없다.
             # (일부만 오래된 경우는 상단 고정글 등으로 순서가 어긋났을 수 있어 계속 본다)
-            if not items or all(a.published_date < date_from for a in items):
-                break
-            if not data.get("hasNextPage"):
+            if not items or all(a.published_date < date_from for a in items) or not data.get("hasNextPage"):
                 break
         else:
-            log.warning("검색이 %d페이지에서 중단되었습니다.", MAX_PAGES)
-        result = sorted(found.values(), key=lambda a: a.published_at or a.published_date, reverse=True)
-        log.info("기간 검색 %s~%s: %d건", date_from, date_to, len(result))
-        return result
+            log.warning("[%s] 검색이 %d페이지에서 중단되었습니다.", board.value, MAX_PAGES)
+        return out
 
     # --- 기사 가져오기 ------------------------------------------
     def fetch(self, article_id: str) -> CollectedArticle:

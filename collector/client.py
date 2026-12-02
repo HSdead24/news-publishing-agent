@@ -4,9 +4,13 @@
 - 요청 사이 최소 간격을 두고, 일시적 오류는 재시도한다.
 - HTTP 200이어도 JSON이 아니거나 statusCode가 200이 아니면 오류 화면으로 보고 실패 처리한다.
 """
+import functools
+import ssl
 import time
+from pathlib import Path
 from urllib.parse import urlparse
 
+import certifi
 import httpx
 
 from common.config import Settings, get_settings
@@ -17,6 +21,22 @@ log = get_logger("collector.client")
 BASE_URL = "https://www.sogang.ac.kr/api/api/v1/mainKo/"
 REFERER = "https://www.sogang.ac.kr/ko/story/media-center"
 ALLOWED_DOWNLOAD_HOSTS = ("sogang.ac.kr",)  # 사진은 서강대 도메인에서만 내려받는다
+
+
+CERT_DIR = Path(__file__).parent / "certs"
+
+
+@functools.lru_cache(maxsize=1)
+def make_ssl_context() -> ssl.SSLContext:
+    """HTTPS 인증서 검사용 설정.
+
+    서강대 서버는 인증서 체인에서 중간 인증서를 빠뜨려(브라우저만 스스로 보완) Python이 검증에 실패한다.
+    그래서 certifi의 공인 루트 목록에 collector/certs/*.pem(공개 중간 인증서)을 더한다. 검증을 끄지 않는다.
+    """
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    for pem in sorted(CERT_DIR.glob("*.pem")):
+        ctx.load_verify_locations(cafile=str(pem))
+    return ctx
 
 
 class CollectError(RuntimeError):
@@ -42,6 +62,7 @@ class SogangClient:
             base_url=BASE_URL,
             timeout=self.settings.request_timeout,
             transport=transport,
+            verify=make_ssl_context(),
             headers={
                 "Accept": "application/json",
                 "User-Agent": self.settings.http_user_agent,
@@ -66,7 +87,11 @@ class SogangClient:
             try:
                 r = self._http.get(url, params=params, headers=headers)
             except httpx.TransportError as e:
-                last = CollectError("network", f"서강대 서버에 연결하지 못했습니다. ({type(e).__name__})")
+                cause = e.__cause__ or e.__context__
+                detail = f"{type(e).__name__}: {e}" + (f" ← {type(cause).__name__}: {cause}" if cause else "")
+                last = CollectError(
+                    "network", f"서강대 서버에 연결하지 못했습니다. 인터넷 연결, 프록시, 보안 프로그램(인증서 검사)을 "
+                    f"확인하세요. [원인: {detail[:300]}]")
             else:
                 code = r.status_code
                 if code == 200:
@@ -100,11 +125,14 @@ class SogangClient:
         return body.get("data")
 
     # --- 목록·상세 ---------------------------------------------
-    def list_page(self, config_ids: list[int], page_num: int, page_size: int = 15) -> dict:
-        """게시판 목록 한 페이지. config_ids에 여러 게시판을 넣으면 전체 탭처럼 합쳐서 조회한다."""
-        params = [("pageNum", page_num), ("pageSize", page_size),
-                  ("category", ""), ("title", ""), ("content", ""), ("username", "")]
-        params += [("bbsConfigFk", i) for i in config_ids]
+    def list_page(self, config_id: int, page_num: int, page_size: int = 15) -> dict:
+        """게시판 하나의 목록 한 페이지.
+
+        `bbsConfigFk`를 여러 번 보내면 서버는 첫 번째 게시판만 돌려준다(실서버 확인, 2026-12-03).
+        그래서 게시판마다 따로 조회하고 합친다.
+        """
+        params = [("pageNum", page_num), ("pageSize", page_size), ("category", ""), ("title", ""),
+                  ("content", ""), ("username", ""), ("bbsConfigFk", config_id)]
         data = self._data(self._get("BbsData/boardList", params=params))
         if not isinstance(data, dict) or not isinstance(data.get("list"), list):
             raise CollectError("bad_response", "목록 응답 형식이 예상과 다릅니다.")

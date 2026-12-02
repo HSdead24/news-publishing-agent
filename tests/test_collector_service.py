@@ -35,7 +35,8 @@ class FakeSite:
         self.requests.append(req.url.path)
         path = req.url.path
         if path.endswith("/BbsData/boardList"):
-            ids = {int(x) for x in req.url.params.get_list("bbsConfigFk")}
+            # 실서버처럼 bbsConfigFk가 여러 개여도 첫 번째 게시판만 돌려준다
+            ids = {int(req.url.params.get_list("bbsConfigFk")[0])}
             if ids & self.fail_boards:
                 return httpx.Response(500)
             rows = [p for p in self.posts if p["configId"] in ids]
@@ -69,9 +70,10 @@ def test_search_returns_only_range_newest_first_and_stops_early(env):
     svc = CollectorService(client, store, settings, page_size=5)
     result = svc.search(date(2026, 11, 20), date(2026, 11, 25))
     assert [a.published_date.day for a in result] == [25, 24, 23, 22, 21, 20]
-    # 최신 40일치에서 11/20 이전 글만 있는 페이지가 나오면 멈춘다 (전체 8페이지를 다 보지 않는다)
+    # 뉴스 게시판은 11/20 이전 글만 있는 6번째 페이지에서 멈춘다(전체 8페이지를 다 보지 않는다).
+    # 나머지 두 게시판은 글이 없어 각 1번. 멈추지 않았다면 8+1+1=10번.
     list_calls = [p for p in site.requests if p.endswith("boardList")]
-    assert len(list_calls) < 8
+    assert len(list_calls) == 8
 
 
 def test_search_dedupes_in_store_and_is_repeatable(env):
@@ -84,6 +86,15 @@ def test_search_dedupes_in_store_and_is_repeatable(env):
     assert [a.article_id for a in first] == [a.article_id for a in second] == ["2", "1"]
     assert first[0].board is Board.PEOPLE
     assert len(store.list_articles()) == 2
+
+
+def test_search_covers_every_board_even_though_server_returns_one_board_per_call(env):
+    settings, site, client, store = env
+    site.add(1, "20261201100000", 143)
+    site.add(2, "20261201110000", 610)
+    site.add(3, "20261201120000", 58)
+    result = CollectorService(client, store, settings).search(date(2026, 12, 1), date(2026, 12, 1))
+    assert [a.board for a in result] == [Board.RESEARCH, Board.PEOPLE, Board.NEWS]
 
 
 def test_search_board_filter(env):
