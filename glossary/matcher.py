@@ -44,6 +44,7 @@ class Match:
     ambiguous: bool = False
     alternatives: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    note: str = ""  # 출처 설명(예: '서강대 공식 영문 사이트의 총장 인사말'). 힌트와 확인 항목에 쓴다
 
 
 class Glossary:
@@ -104,7 +105,7 @@ def find_terms(text: str, entries: dict[str, dict], skip=frozenset()) -> list[Ma
             if _boundary_ok(text, start, end):
                 e = entries[term]
                 candidates.append(Match(term, e["en"], start, end, bool(e.get("ambiguous")),
-                                        list(e.get("alternatives", [])), list(e.get("sources", []))))
+                                        list(e.get("alternatives", [])), list(e.get("sources", [])), e.get("note", "")))
             start = text.find(term, start + 1)
     accepted: list[Match] = []
     for m in sorted(candidates, key=lambda m: (-(m.end - m.start), m.start)):
@@ -163,7 +164,7 @@ def hint_lines(matches: list[Match]) -> list[str]:
         elif "confirmed" in m.sources:
             lines.append(f"{m.ko} → {m.en} (담당자가 이전에 확인한 명칭)")
         elif source_url(m):
-            lines.append(f"{m.ko} → {m.en} (서강대 공식 홈페이지의 캠퍼스 안내)")
+            lines.append(f"{m.ko} → {m.en} ({m.note or '서강대 공식 홈페이지'})")
         else:
             lines.append(f"{m.ko} → {m.en}")
     return lines

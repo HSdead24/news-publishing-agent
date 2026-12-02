@@ -4,8 +4,10 @@ import json
 from .segments import Segment
 
 # 인명 표기 방식(임시 결정, 합의사항 6-1). 담당자와 협의해 바꿀 수 있다.
-NAME_STYLE = ("Korean personal names: use Revised Romanization with a hyphenated given name and Western order, "
-              "e.g. 임지봉 → Ji-bong Lim. Do not flag personal names.")
+NAME_STYLE = ("Korean personal names: write the family name first and the given name after it with a hyphen, "
+              "as Sogang University's own English website does (심종혁 → Sim Jong-hyeok). Use Revised Romanization, but keep the "
+              "conventional spelling of very common surnames (Kim, Lee, Park, Choi, Lim, Jung, Kang...). If the glossary gives "
+              "a person's English name, use it exactly. Spell the same person the same way throughout. Do not flag personal names.")
 
 COMMON_RULES = f"""
 Rules

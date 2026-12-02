@@ -32,7 +32,7 @@ class CampusBuildings:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             url = data["meta"]["source_en"]
-            self._entries = {e["ko"]: {"en": e["en"], "ambiguous": False, "alternatives": [], "sources": [url]}
+            self._entries = {e["ko"]: {"en": e["en"], "ambiguous": False, "alternatives": [], "sources": [url], "note": "서강대 공식 홈페이지의 캠퍼스 안내"}
                              for e in data["entries"]}
         except (ValueError, KeyError, TypeError) as e:
             raise GlossaryError("건물 목록 파일(glossary/buildings.json)이 손상되었습니다. 파일을 고치거나 지워 주세요.") from e
