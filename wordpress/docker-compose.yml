@@ -1,0 +1,65 @@
+# 시험용 WordPress (발전홍보팀이 시험 환경을 제공하지 않으므로 직접 띄운다)
+# 실행: wordpress/wp.ps1 (Windows, WSL의 Docker 사용) 또는 이 폴더에서 `docker compose --env-file .env.local up -d`
+name: sogang-news-test
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: ${WP_DB_PASSWORD:?wordpress/.env.local에 WP_DB_PASSWORD가 없습니다 (wp.ps1이 자동 생성)}
+      MARIADB_ROOT_PASSWORD: ${WP_DB_ROOT_PASSWORD:?wordpress/.env.local에 WP_DB_ROOT_PASSWORD가 없습니다}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wordpress:
+    image: wordpress:6-apache
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${WP_PORT:-8080}:80"
+    environment: &wpenv
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD}
+      # local 환경에서는 http에서도 애플리케이션 비밀번호(REST API 인증)를 쓸 수 있다
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_ENVIRONMENT_TYPE', 'local');
+        define('WP_AUTO_UPDATE_CORE', false);
+    volumes:
+      - wp_data:/var/www/html
+      - ./uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+
+  # 최초 1회 설정(설치, 고유주소, 카테고리, 게시 전용 계정). `wp.ps1 setup`이 실행한다.
+  wpcli:
+    image: wordpress:cli
+    profiles: ["setup"]
+    depends_on:
+      - wordpress
+    user: "33:33"   # wordpress 컨테이너(www-data)와 같은 사용자로 파일을 다룬다
+    environment:
+      <<: *wpenv
+      WP_URL: ${WP_URL:-http://localhost:8080}
+      WP_ADMIN_USER: ${WP_ADMIN_USER:-admin}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:?wordpress/.env.local에 WP_ADMIN_PASSWORD가 없습니다}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-admin@example.local}
+      WP_PUBLISHER_USER: ${WP_PUBLISHER_USER:-news-agent}
+      WP_PUBLISHER_PASSWORD: ${WP_PUBLISHER_PASSWORD:?wordpress/.env.local에 WP_PUBLISHER_PASSWORD가 없습니다}
+    volumes:
+      - wp_data:/var/www/html
+      - ./setup.sh:/setup.sh:ro
+    entrypoint: ["sh", "/setup.sh"]
+
+volumes:
+  db_data:
+  wp_data:

@@ -228,3 +228,6 @@ __marimo__/
 # 실행 중 생성되는 로컬 데이터
 /data/
 /logs/
+
+# WordPress 시험 환경이 자동 생성하는 비밀번호 파일
+wordpress/.env.local
