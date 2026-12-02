@@ -12,8 +12,10 @@ from common.models import CollectedArticle, Draft
 from common.store import Store
 from glossary.matcher import Glossary
 from translation.base import BatchResult, Flag, TranslateError, check_segments, make_batches
-from translation.chatgpt_step import GPTProofreader
-from translation.claude_step import ClaudeTranslator
+from translation.chat_backends import AnthropicChat, OpenAICompatChat
+from translation.factory import make_proofreader
+from translation.proofread_step import Proofreader
+from translation.translate_step import Translator
 from translation.pipeline import TranslationPipeline
 from translation.segments import BodyDoc, Segment, sanitize_inline
 
@@ -103,7 +105,7 @@ SEGS = [Segment("s1", "<strong>첫째</strong>"), Segment("s2", "둘째")]
 
 def test_claude_request_shape_and_result():
     fake = FakeClaude(good)
-    res = ClaudeTranslator(fake, "claude-sonnet-5-5").translate("제목", SEGS, ["발전홍보팀 → Office of Public Affairs"])
+    res = Translator(AnthropicChat(fake, "claude-sonnet-5-5")).translate("제목", SEGS, ["발전홍보팀 → Office of Public Affairs"])
     call = fake.calls[0]
     assert call["model"] == "claude-sonnet-5-5"
     assert call["tool_choice"] == {"type": "tool", "name": "submit_translation"}
@@ -121,7 +123,7 @@ def test_claude_retries_with_feedback_when_segment_missing():
         return d
 
     fake = FakeClaude(respond)
-    res = ClaudeTranslator(fake, "m").translate("제목", SEGS, [])
+    res = Translator(AnthropicChat(fake, "m")).translate("제목", SEGS, [])
     assert len(fake.calls) == 2 and set(res.segments) == {"s1", "s2"}
     assert "s2" in fake.calls[1]["messages"][-1]["content"]  # 무엇이 틀렸는지 알려 줬다
 
@@ -129,7 +131,7 @@ def test_claude_retries_with_feedback_when_segment_missing():
 def test_claude_gives_up_after_three_bad_answers():
     fake = FakeClaude(lambda kw, n: {"title": "t", "segments": [], "flagged_terms": []})
     with pytest.raises(TranslateError) as e:
-        ClaudeTranslator(fake, "m").translate("제목", SEGS, [])
+        Translator(AnthropicChat(fake, "m")).translate("제목", SEGS, [])
     assert e.value.kind == "bad_output" and len(fake.calls) == 3
 
 
@@ -141,10 +143,10 @@ def test_claude_api_errors_become_readable_messages():
         pass
 
     with pytest.raises(TranslateError) as e:
-        ClaudeTranslator(FakeClaude(lambda kw, n: RateLimitError("429")), "m").translate("제목", SEGS, [])
+        Translator(AnthropicChat(FakeClaude(lambda kw, n: RateLimitError("429")), "m")).translate("제목", SEGS, [])
     assert e.value.kind == "rate_limit" and "한도" in str(e.value)
     with pytest.raises(TranslateError) as e:
-        ClaudeTranslator(FakeClaude(lambda kw, n: AuthenticationError("401")), "m").translate("제목", SEGS, [])
+        Translator(AnthropicChat(FakeClaude(lambda kw, n: AuthenticationError("401")), "m")).translate("제목", SEGS, [])
     assert e.value.kind == "auth" and ".env" in str(e.value)
 
 
@@ -152,7 +154,7 @@ def test_claude_truncated_output_is_reported():
     fake = FakeClaude(good)
     fake.create = lambda **kw: SimpleNamespace(content=[], stop_reason="max_tokens")
     with pytest.raises(TranslateError) as e:
-        ClaudeTranslator(fake, "m").translate("제목", SEGS, [])
+        Translator(AnthropicChat(fake, "m")).translate("제목", SEGS, [])
     assert e.value.kind == "too_long"
 
 
@@ -177,7 +179,7 @@ def test_gpt_proofread_returns_corrected_text_and_notes():
 
     fake = FakeOpenAI(respond)
     pairs = [(SEGS[0], "<strong>First</strong>"), (SEGS[1], "Second")]
-    res = GPTProofreader(fake, "my-model").proofread("제목", "Title", pairs, [], [])
+    res = Proofreader(OpenAICompatChat(fake, "my-model")).proofread("제목", "Title", pairs, [], [])
     call = fake.calls[0]
     assert call["model"] == "my-model" and call["response_format"]["json_schema"]["strict"] is True
     assert res.segments["s2"] == "Second!" and res.title == "Title!"
@@ -190,7 +192,7 @@ def test_gpt_missing_model_name_is_a_config_error(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "x")
     monkeypatch.setenv("OPENAI_MODEL", "")
     with pytest.raises(ConfigError) as e:
-        GPTProofreader.from_settings(replace(get_settings(), openai_api_key="x", openai_model=""))
+        make_proofreader(replace(get_settings(), proofread_provider="openai", openai_api_key="x", openai_model=""))
     assert "OPENAI_MODEL" in str(e.value)
 
 

@@ -4,6 +4,7 @@
     python -m collector fetch 551968
     python -m collector watch [--once]
     python -m collector check                       # 실서버 점검(읽기 전용): 2페이지 이후, 정렬, 날짜 경계, 상세·사진
+    python -m collector scan [--from D --to D]      # 기사 유형 탐색: 표·영상·사진 많은 기사 등 번역 시험용 기사 고르기
 """
 import argparse
 import sys
@@ -33,6 +34,10 @@ def main(argv=None) -> int:
     w = sub.add_parser("watch", help="신규 기사 정기 감시")
     w.add_argument("--once", action="store_true", help="한 번만 확인하고 종료")
     sub.add_parser("check", help="실서버 점검 (읽기 전용, 약 25번 요청)")
+    sc = sub.add_parser("scan", help="기사 유형 탐색 (읽기 전용, 기사 수만큼 요청)")
+    sc.add_argument("--from", dest="date_from", type=date.fromisoformat, metavar="YYYY-MM-DD", help="기본: 오늘 기준 31일 전")
+    sc.add_argument("--to", dest="date_to", type=date.fromisoformat, metavar="YYYY-MM-DD", help="기본: 오늘")
+    sc.add_argument("--limit", type=int, default=60, help="확인할 기사 수 상한 (기본 60)")
     args = ap.parse_args(argv)
 
     try:
@@ -44,6 +49,9 @@ def main(argv=None) -> int:
         elif args.cmd == "check":
             from .check import main_check
             return main_check()
+        elif args.cmd == "scan":
+            from .scan import main_scan
+            return main_scan(args.date_from, args.date_to, args.limit)
         elif args.cmd == "fetch":
             a = CollectorService().fetch(args.article_id, force=args.force)
             print(f"{a.article_id} {a.title_ko}\n사진 {len(a.photos)}장, 경고 {len(a.warnings)}건\n")

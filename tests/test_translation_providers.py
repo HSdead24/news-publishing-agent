@@ -8,9 +8,10 @@ import pytest
 
 from common.config import ConfigError, get_settings
 from translation.base import Flag, TranslateError, check_segments
-from translation.chatgpt_step import GPTProofreader
 from translation.factory import make_proofreader, make_translator
-from translation.openai_compat import GEMINI_BASE_URL, OpenAICompatTranslator, chat_json
+from translation.chat_backends import GEMINI_BASE_URL, OpenAICompatChat
+from translation.proofread_step import Proofreader
+from translation.translate_step import Translator
 from translation.prompts import TRANSLATE_SYSTEM
 from translation.segments import Segment
 
@@ -43,7 +44,7 @@ def good(kw):
 
 def test_compat_translator_sends_system_prompt_and_strict_schema():
     fake = FakeCompat(good)
-    res = OpenAICompatTranslator(fake, "gemini-2.5-flash", label="Gemini").translate("제목", SEGS, ["발전홍보팀 → Office of Public Affairs"])
+    res = Translator(OpenAICompatChat(fake, "gemini-2.5-flash", label="Gemini")).translate("제목", SEGS, ["발전홍보팀 → Office of Public Affairs"])
     call = fake.calls[0]
     assert call["model"] == "gemini-2.5-flash"
     assert call["messages"][0] == {"role": "system", "content": TRANSLATE_SYSTEM}
@@ -52,14 +53,14 @@ def test_compat_translator_sends_system_prompt_and_strict_schema():
     assert res.title == "EN 제목" and res.segments["s1"] == "EN <strong>첫째</strong>"
 
 
-def test_compat_translator_retries_with_feedback_like_claude_step():
+def test_translator_retries_with_feedback_on_any_backend():
     def first_bad(kw):
         d = good(kw)
         d["segments"] = d["segments"][:1]
         return d
 
     fake = FakeCompat(first_bad, good)
-    res = OpenAICompatTranslator(fake, "m").translate("제목", SEGS, [])
+    res = Translator(OpenAICompatChat(fake, "m")).translate("제목", SEGS, [])
     assert len(fake.calls) == 2 and set(res.segments) == {"s1", "s2"}
     assert "s2" in fake.calls[1]["messages"][-1]["content"]
 
@@ -69,7 +70,7 @@ def test_falls_back_to_loose_json_mode_when_schema_is_not_supported():
         pass
 
     fake = FakeCompat(lambda kw: BadRequestError("response_format json_schema is not supported"), good)
-    res = OpenAICompatTranslator(fake, "m", label="Gemini").translate("제목", SEGS, [])
+    res = Translator(OpenAICompatChat(fake, "m", label="Gemini")).translate("제목", SEGS, [])
     assert [c["response_format"]["type"] for c in fake.calls] == ["json_schema", "json_object"]
     assert "JSON schema" in fake.calls[1]["messages"][-1]["content"] and res.title == "EN 제목"
 
@@ -80,7 +81,7 @@ def test_unrelated_bad_request_is_not_retried_and_is_reported_with_provider_name
 
     fake = FakeCompat(lambda kw: BadRequestError("your credit balance is too low"))
     with pytest.raises(TranslateError) as e:
-        OpenAICompatTranslator(fake, "m", label="Gemini").translate("제목", SEGS, [])
+        Translator(OpenAICompatChat(fake, "m", label="Gemini")).translate("제목", SEGS, [])
     assert len(fake.calls) == 1 and e.value.kind == "bad_request" and "Gemini" in str(e.value)
 
 
@@ -90,13 +91,13 @@ def test_rate_limit_message_names_the_provider():
 
     fake = FakeCompat(lambda kw: RateLimitError("429 quota"))
     with pytest.raises(TranslateError) as e:
-        chat_json(fake, "m", [{"role": "user", "content": "x"}], {"type": "object"}, "n", "Gemini")
+        OpenAICompatChat(fake, "m", label="Gemini").json("sys", [{"role": "user", "content": "x"}], {"type": "object"}, "n")
     assert e.value.kind == "rate_limit" and "Gemini" in str(e.value)
 
 
 def test_json_mode_list_wrapper_is_unwrapped():
     fake = FakeCompat(lambda kw: [{"title": "t", "segments": [], "flagged_terms": []}])
-    assert chat_json(fake, "m", [], {}, "n", "Gemini")["title"] == "t"
+    assert OpenAICompatChat(fake, "m", label="Gemini").json("sys", [], {}, "n")["title"] == "t"
 
 
 def test_proofreader_can_use_the_same_compat_path():
@@ -106,7 +107,7 @@ def test_proofreader_can_use_the_same_compat_path():
                 "changes": [], "flagged_terms": [{"term_ko": "가", "tentative_en": "A"}]}
 
     fake = FakeCompat(respond)
-    res = GPTProofreader(fake, "gemini-2.5-flash", label="Gemini").proofread(
+    res = Proofreader(OpenAICompatChat(fake, "gemini-2.5-flash", label="Gemini")).proofread(
         "제목", "Title", [(SEGS[0], "<strong>First</strong>"), (SEGS[1], "Second")], [], [])
     assert res.segments["s2"] == "Second!" and res.flagged == [Flag("가", "A")]
 
@@ -133,9 +134,9 @@ def test_gemini_providers_need_only_the_gemini_key():
     s = settings(translate_provider="gemini", proofread_provider="gemini", gemini_api_key="x-test-key",
                  gemini_model="gemini-2.5-flash")
     t, p = make_translator(s), make_proofreader(s)
-    assert isinstance(t, OpenAICompatTranslator) and t.label == "Gemini" and t.model == "gemini-2.5-flash"
-    assert isinstance(p, GPTProofreader) and p.label == "Gemini"
-    assert str(t.client.base_url).rstrip("/") == GEMINI_BASE_URL.rstrip("/")
+    assert isinstance(t, Translator) and t.backend.label == "Gemini" and t.model == "gemini-2.5-flash"
+    assert isinstance(p, Proofreader) and p.backend.label == "Gemini"
+    assert str(t.backend.client.base_url).rstrip("/") == GEMINI_BASE_URL.rstrip("/")
 
 
 def test_unknown_provider_is_a_clear_error():

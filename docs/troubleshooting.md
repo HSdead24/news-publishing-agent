@@ -2,7 +2,7 @@
 
 화면이나 명령줄에 나온 **메시지를 먼저 읽으세요.** 대부분 무엇이 문제인지와 어디를 고쳐야 하는지가 적혀 있습니다. 해결이 안 되면 `logs/app.log`(실행 기록)를 확인하세요. 로그에는 API 키와 비밀번호가 자동으로 가려져 있습니다.
 
-> **먼저 해 볼 것**: `python -m collector check`(서강대 홈페이지 점검), `python -m publisher check`(WordPress 연결·권한 점검), 서버를 켠 뒤 `http://localhost:8000/health`(서버 상태·키 입력 여부·용어표).
+> **먼저 해 볼 것**: `python -m collector check`(서강대 홈페이지 점검), `python -m collector scan`(기사 유형 탐색: 표·영상·사진 많은 기사 찾기), `python -m publisher check`(WordPress 연결·권한 점검), 서버를 켠 뒤 `http://localhost:8000/health`(서버 상태·키 입력 여부·용어표).
 
 ## 오류 종류 한눈에 보기
 

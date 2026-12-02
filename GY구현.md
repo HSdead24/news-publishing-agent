@@ -22,7 +22,7 @@ GY 담당 부분은 대부분 구현되었습니다. 아직 못 해 본 것은 �
 | 용어표 화면 갱신 API | **완료**(미리보기·적용·이력·되돌리기) | 실제 직제기구표로 변경 내역·적용·되돌리기 검증 |
 | 문서·제출물 | **초안만** | – |
 
-자동 테스트 203개가 모두 통과합니다(`python -m pytest`).
+자동 테스트 206개가 모두 통과합니다(`python -m pytest`).
 
 ## 단계별 자세히
 
@@ -63,7 +63,19 @@ GY 담당 부분은 대부분 구현되었습니다. 아직 못 해 본 것은 �
 ### 사용자 PC 실서버 점검·번역 시험 (2026-12-03)
 - `python -m collector check` **11개 전부 통과**(2페이지 이후, 최신순 정렬, 31일 검색, 날짜 경계, 세 게시판 상세·사진, 없는 기사).
 - 기사 551889(서강 뉴스, 사진 7장), 551738(서강 피플)을 Gemini로 번역해 보고 **수집 구멍을 찾아 고쳤습니다**: 캡션이 사진과 같은 문단에 있는 기사 구조, 링크로 감싼 사진. 번역 쪽도 일반 단어 `대학`이 확인 항목이 되던 문제, 제목에 본문 정보가 더해지던 문제, `MBA 31기` 오역을 고쳤습니다. 자세한 내용은 [합의사항.md](합의사항.md) 9-8~9-12.
+- **기사 유형 탐색 도구** `python -m collector scan`: 최근 기사를 훑어 표·영상·사진 많은 기사·캡션 없는 사진 등 번역을 시험해 볼 만한 기사를 골라 줍니다(읽기 전용).
 - **계약 변경**: `Photo`에 선택 필드 `link`, 본문 `<figure data-link>`. LSJ 확인 필요(9-10).
+
+### 번역 코드 구조 정리 (2026-12-03)
+서비스 이름(Claude, ChatGPT)이 들어간 파일을 **역할 기준**으로 바꿨습니다. 서비스는 설정으로 고르고, 서비스를 바꿔도 역할 파일은 그대로입니다.
+
+| 파일 | 역할 |
+| --- | --- |
+| `translation/translate_step.py` | **번역 단계** (`Translator`): 응답 검사·재시도 규칙 |
+| `translation/proofread_step.py` | **교정 단계** (`Proofreader`): 같은 규칙 |
+| `translation/chat_backends.py` | **모델 서비스 연결**: Claude, OpenAI 호환(OpenAI·Gemini 등). 서비스를 추가하려면 여기에 어댑터를 더함 |
+| `translation/factory.py` | `.env`의 `TRANSLATE_PROVIDER`/`PROOFREAD_PROVIDER`에 따라 조립 |
+| `translation/pipeline.py` · `segments.py` · `prompts.py` · `base.py` · `summary.py` | 단계 조립·단계별 저장 / 문단 분해·조립 / 지시문 / 공통 검사 / 요약 출력 |
 
 ### 확인 필요 표시와 2차 번역 시험 (2026-12-03)
 - **확인 필요 표시를 두 단계로**(사용자 제안): 목록·상단에 "확인 필요 (N)" = 확인 항목이 있는 기사 수, 기사 행에 `confirm_count`, 기사 안에서는 항목별 목록. API: `GET /stats/today`의 `needs_confirmation`·`confirm_items_total`, `GET /articles`의 `confirm_count`. 항목마다 담당자용 문장 `label`을 주므로 `not_in_glossary` 같은 코드를 화면에 내지 않아도 됩니다. ([합의사항.md](합의사항.md) 9-13, 9-14)
