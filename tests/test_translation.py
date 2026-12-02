@@ -108,8 +108,8 @@ def test_claude_request_shape_and_result():
     assert call["model"] == "claude-sonnet-5-5"
     assert call["tool_choice"] == {"type": "tool", "name": "submit_translation"}
     assert "발전홍보팀 → Office of Public Affairs" in call["messages"][0]["content"]
-    assert "EXACTLY" in call["system"] and "do NOT invent" in call["system"].lower().replace("not ", "not ") \
-        or "NOT invent" in call["system"]
+    # 공식 영문명은 그대로 쓰고, 영문명이 불확실한 것은 임의로 정하지 말고 보고하라는 지시가 들어 있다
+    assert "EXACTLY" in call["system"] and "flagged_terms" in call["system"] and "UC Berkeley" in call["system"]
     assert res.title == "EN 제목" and res.segments["s1"] == "EN <strong>첫째</strong>"
 
 
@@ -272,12 +272,19 @@ def test_unknown_internal_unit_is_marked_and_listed(env):
     assert f'<mark data-confirm-id="{by["대학원"].id}">Graduate School</mark>' in d.body_en
 
 
-def test_ambiguous_glossary_term_is_listed_even_if_model_forgot_to_flag(env):
-    art = article_html("<p>대학원이 발표했다.</p>")
-    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "The graduate school announced."), FakeProof(flags=[]))
-    d = p.run(art)
+def test_ambiguous_term_is_listed_only_when_it_refers_to_sogang(env):
+    # 영문명이 둘 이상인 '대학원'은 서강대를 가리킬 때만 확인 대상이다.
+    # 서울대 '동 대학원'처럼 모델이 보고하지 않은 일반 언급은 올리지 않는다(담당자 부담)
+    generic = article_html("<p>서울대학교를 졸업하고 동 대학원에서 학위를 받았다.</p>")
+    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "He graduated from Seoul National University and earned a degree "
+                                                          "at its graduate school."), FakeProof(flags=[]))
+    assert p.run(generic).confirm_items == []
+    # 바로 앞에 '본교'가 붙으면 서강대를 가리키는 것이 분명하므로 모델이 보고하지 않아도 올린다(본문 표시는 위치를 알 수 없어 없음)
+    sogang = article_html("<p>본교 대학원이 발표했다.</p>", aid="900002")
+    p2, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "Sogang's graduate school announced."), FakeProof(flags=[]))
+    d = p2.run(sogang)
     assert [(i.term_ko, i.reason) for i in d.confirm_items] == [("대학원", "ambiguous")]
-    assert "<mark" not in d.body_en  # 위치를 알 수 없으면 표시 없이 목록에만
+    assert "<mark" not in d.body_en
 
 
 def test_bogus_or_known_flags_are_dropped(env):
@@ -356,3 +363,31 @@ def test_title_with_flagged_term_gets_mark(env):
     p, _ = make_pipeline(env, t, FakeProof(flags=[Flag("신설센터", "New Unit")]))
     d = p.run(art)
     assert d.title_en == '<mark data-confirm-id="c1">New Unit</mark> Opens'
+
+
+def test_department_names_with_suffix_are_covered_by_glossary_entry(env):
+    # 직제기구표에는 '국어국문학'(과 없음)으로 있다. 기사의 '국어국문학과', '경영학부'는 용어표에 있는 것으로 본다.
+    art = article_html("<p>국어국문학과와 경영학부, 교육문화연계전공 교수가 참석했다.</p>")
+    flags = [Flag("국어국문학과", "Department of Korean Language and Literature"),
+             Flag("경영학부", "Department of Business Administration"), Flag("교육문화연계전공", "Education-Culture Linkage Program")]
+    t = FakeTranslator(fn=lambda s: "Professors from the Department of Korean Language and Literature, the Department of Business Administration and the "
+                                    "Education-Culture Linkage Program attended.", flags=flags)
+    d = make_pipeline(env, t, FakeProof(flags=flags))[0].run(art)
+    assert [(i.term_ko, i.reason) for i in d.confirm_items] == [("교육문화연계전공", "not_in_glossary")]
+
+
+def test_prompt_flags_unknown_names_by_uncertainty_not_by_who_owns_them():
+    from translation.prompts import TRANSLATE_SYSTEM
+    # 서강대 조직은 용어표에 없으면 항상, 외부 기관은 공식 영문명이 불확실할 때만 보고하게 한다
+    assert "ONLY IF" in TRANSLATE_SYSTEM and "not confident" in TRANSLATE_SYSTEM
+    assert "always flag" in TRANSLATE_SYSTEM and "job titles or roles" in TRANSLATE_SYSTEM
+    assert "one English rendering for the same name" in TRANSLATE_SYSTEM
+
+
+def test_anaphoric_phrases_are_not_names_to_confirm(env):
+    # '동 대학원'(= 앞서 말한 서울대 대학원)은 조직 이름이 아니라 지시 표현이다
+    art = article_html("<p>서울대학교를 졸업하고 동 대학원에서 학위를 받았다.</p>")
+    flags = [Flag("동 대학원", "the same graduate school")]
+    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "He graduated from Seoul National University and earned a degree at "
+                                                          "the same graduate school.", flags=flags), FakeProof(flags=flags))
+    assert p.run(art).confirm_items == []

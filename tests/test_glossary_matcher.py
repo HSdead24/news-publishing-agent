@@ -90,3 +90,10 @@ def test_reloads_when_glossary_file_changes(tmp_path):
     os.utime(p, ns=(2_000_000_000_000_000_000, 2_000_000_000_000_000_000))  # 수정 시각 보장
     assert [m.en for m in gl.find("가나다팀이")] == ["Team B"]
     assert gl.source_file == "b.xlsx"
+
+
+def test_department_suffixes_are_allowed(g):
+    # 직제기구표는 '경영학', '국어국문학'으로 적혀 있지만 기사에는 '경영학부', '국어국문학과', '영미어문전공'으로 나온다
+    for text, ko in [("경영학부 교수", "경영학"), ("국어국문학과는", "국어국문학"), ("영미어문전공 교수", "영미어문")]:
+        assert [m.ko for m in g.find(text)] == [ko], text
+    assert g.find("경영학부모임") == [] or [m.ko for m in g.find("경영학부모임")] == ["경영학"]  # 어떤 쪽이든 오류 없이 처리

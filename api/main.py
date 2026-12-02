@@ -116,7 +116,8 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
                 "warning": "샘플 모드: 실제 수집·번역·게시를 하지 않고 샘플을 돌려줍니다." if backend.mode == "sample" else None,
                 "glossary": {"source_file": g["source_file"], "entries": g["entries"], "generated_at": g["generated_at"]},
                 "keys": {"anthropic": bool(s.anthropic_api_key), "openai": bool(s.openai_api_key and s.openai_model),
-                         "wordpress": bool(s.wp_user and s.wp_app_password)}}
+                         "gemini": bool(s.gemini_api_key), "wordpress": bool(s.wp_user and s.wp_app_password)},
+                "providers": {"translate": s.translate_provider, "proofread": s.proofread_provider}}
 
     # --- 기사 --------------------------------------------------
     @app.get("/articles", tags=["기사"], summary="기간·게시판으로 기사 목록 조회")

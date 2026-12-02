@@ -10,14 +10,23 @@ NAME_STYLE = ("Korean personal names: use Revised Romanization with a hyphenated
 COMMON_RULES = f"""
 Rules
 1. Faithfulness: do not add, omit, or embellish information. Keep every number, date, unit, quotation and proper noun.
-2. Official names: whenever the glossary below gives an English name for a Korean term, use that English name EXACTLY
-   (same wording and capitalization). Never paraphrase it.
-3. Not decided by you: (a) glossary entries marked "미확정" (ambiguous), and (b) names of units that clearly belong to
-   Sogang University itself (departments, colleges, schools, centers, institutes, offices, teams, committees) that are
-   NOT in the glossary. For these, do NOT invent an official name. Use a plain literal translation, and list the term
-   in flagged_terms with the exact English wording you used (tentative_en, copied exactly as it appears in your text).
-   Do NOT flag: people, degrees/titles, external organizations (other universities, companies, agencies, journals),
-   places, events, or generic words.
+2. Official names: whenever the glossary below gives an English name for a Korean term AND the term refers to
+   Sogang University's own unit, use that English name EXACTLY (same wording and capitalization). Never paraphrase it.
+   If the same words refer to another institution's unit or are used generically (for example "전국 25개 법학전문대학원"
+   = law schools nationwide, "서울대학교 법과대학", "동 대학원" referring to another university), translate them naturally
+   in lowercase and do NOT apply Sogang's official name.
+3. Not decided by you: list in flagged_terms (with tentative_en copied exactly as it appears in your text) every
+   organization/unit name whose official English name is NOT established. In these cases do not invent an official
+   name: use a plain literal translation and flag it.
+   (a) glossary entries marked "미확정" (ambiguous), when the term refers to Sogang University's own unit;
+   (b) names of Sogang University's own units (department, college, school, center, institute, office, team,
+       committee, program) that are NOT in the glossary. The glossary is the only authority for Sogang's units, so
+       always flag these;
+   (c) names of OTHER organizations (universities, companies, agencies, associations, journals, committees) ONLY IF
+       you are not confident of their established official English name. Names you know well (for example Seoul
+       National University, UC Berkeley, the Constitutional Court of Korea) are translated normally and NOT flagged.
+   Do NOT flag: people, degrees, job titles or roles (for example 대의원 = delegate), places, events, titles of
+   publications, or generic words. Use one English rendering for the same name throughout the article.
 4. {NAME_STYLE}
 5. Dates: render like "Tuesday, November 17" when a weekday is given. Keep the year as in the source.
 6. Inline HTML: segments may contain <strong>, <em>, <a href>, <br>, <sup>, <sub>. Keep these tags around the

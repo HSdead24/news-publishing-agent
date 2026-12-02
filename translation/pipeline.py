@@ -5,6 +5,7 @@
   표시하고 confirm_items에 올린다 (합의사항 2-7, 2-14).
 - 번역 결과가 용어표의 공식 영문명을 지키지 않았으면 'model_generated'로 올린다.
 """
+import re
 from datetime import datetime
 
 from common.config import Settings, get_settings
@@ -124,6 +125,10 @@ class TranslationPipeline:
         for f in flags:
             if f.term_ko in seen or f.term_ko not in ko_text:  # 원문에 없는 용어는 모델의 착오
                 continue
+            if _covered_by_glossary(f.term_ko, matches):  # 예: '국어국문학과'는 용어표의 '국어국문학'
+                continue
+            if _ANAPHORA.match(f.term_ko):  # '동 대학원'처럼 앞서 말한 것을 가리키는 표현은 이름이 아니다
+                continue
             entry = self.glossary.get(f.term_ko)
             if entry and not entry.get("ambiguous"):
                 continue  # 용어표에 확정된 용어는 확인할 필요가 없다
@@ -131,10 +136,22 @@ class TranslationPipeline:
                 add(f.term_ko, "ambiguous", [entry["en"], *entry.get("alternatives", [])], f.tentative_en)
             else:
                 add(f.term_ko, "not_in_glossary", [f.tentative_en], f.tentative_en)
-        for m in unique_terms(matches):  # 모델이 놓친 영문명 미확정 항목도 빠뜨리지 않는다
-            if m.ambiguous and m.ko not in seen:
+        # 영문명이 둘 이상인 용어는 '서강대 조직을 가리킬 때만' 의미가 있다(서울대의 '동 대학원'은 해당 없음).
+        # 모델이 보고하지 않았어도 바로 앞에 '본교', '서강대'가 붙은 경우는 서강대를 가리키는 것이 분명하므로 올린다.
+        for m in unique_terms(matches):
+            if m.ambiguous and m.ko not in seen and re.search(rf"(본교|서강대학교|서강대|서강)\s*{re.escape(m.ko)}", ko_text):
                 add(m.ko, "ambiguous", [m.en, *m.alternatives])
         return items, mapping
+
+
+# 직제기구표는 '국어국문학', '경영학'처럼 학과·학부 이름에서 끝말을 뺀 이름으로 적혀 있지만 기사에는 '국어국문학과',
+# '경영학부'로 나온다. 이런 이름은 용어표에 있는 것으로 본다.
+_UNIT_SUFFIXES = {"과", "학과", "부", "학부", "전공"}
+_ANAPHORA = re.compile(r"^(동|해당|同)\s")
+
+
+def _covered_by_glossary(term_ko: str, matches: list[Match]) -> bool:
+    return any(not m.ambiguous and term_ko.startswith(m.ko) and term_ko[len(m.ko):] in _UNIT_SUFFIXES for m in matches)
 
 
 def _merge(results: list[BatchResult], model: str) -> dict:

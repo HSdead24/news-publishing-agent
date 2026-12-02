@@ -16,6 +16,8 @@ load_dotenv(BASE_DIR / ".env")
 HINTS = {
     "ANTHROPIC_API_KEY": "Claude API 키입니다. .env의 ANTHROPIC_API_KEY에 입력하세요.",
     "OPENAI_API_KEY": "OpenAI(ChatGPT) API 키입니다. .env의 OPENAI_API_KEY에 입력하세요.",
+    "GEMINI_API_KEY": "Google Gemini API 키입니다. .env의 GEMINI_API_KEY에 입력하세요. (Google AI Studio에서 발급)",
+    "GEMINI_MODEL": "사용할 Gemini 모델 이름입니다. .env의 GEMINI_MODEL에 입력하세요. 예: gemini-2.5-flash",
     "WP_BASE_URL": "WordPress 주소입니다. 예: http://localhost:8080",
     "WP_USER": "WordPress 게시용 계정 이름입니다.",
     "WP_APP_PASSWORD": "WordPress 애플리케이션 비밀번호입니다. (사용자 > 프로필 > 애플리케이션 비밀번호)",
@@ -47,6 +49,11 @@ class Settings:
     watch_enabled: bool = True     # API 서버가 신규 기사 정기 감시를 같이 돌릴지
     api_cors_origins: str = ""     # 쉼표로 구분한 추가 허용 주소. 비우면 localhost와 Electron(file://)만
     sample_step_seconds: float = 1.0  # 샘플 모드에서 각 단계가 걸리는 것처럼 보이는 시간(초)
+    # 번역·교정에 쓸 서비스. 번역: anthropic | gemini, 교정: openai | gemini (gemini는 무료 키로 시험할 때)
+    translate_provider: str = "anthropic"
+    proofread_provider: str = "openai"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
 
     @property
     def db_path(self) -> Path:
@@ -82,12 +89,18 @@ def get_settings() -> Settings:
         watch_enabled=(os.getenv("WATCH_ENABLED") or "true").strip().lower() in ("1", "true", "yes", "on"),
         api_cors_origins=os.getenv("API_CORS_ORIGINS", ""),
         sample_step_seconds=float(os.getenv("SAMPLE_STEP_SECONDS", "1.0")),
+        translate_provider=(os.getenv("TRANSLATE_PROVIDER") or "anthropic").strip().lower(),
+        proofread_provider=(os.getenv("PROOFREAD_PROVIDER") or "openai").strip().lower(),
+        gemini_api_key=os.getenv("GEMINI_API_KEY", ""),
+        gemini_model=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash",
     )
 
 
 _ENV_FIELDS = {
     "ANTHROPIC_API_KEY": "anthropic_api_key",
     "OPENAI_API_KEY": "openai_api_key",
+    "GEMINI_API_KEY": "gemini_api_key",
+    "GEMINI_MODEL": "gemini_model",
     "WP_BASE_URL": "wp_base_url",
     "WP_USER": "wp_user",
     "WP_APP_PASSWORD": "wp_app_password",

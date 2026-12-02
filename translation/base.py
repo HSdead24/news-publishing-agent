@@ -48,7 +48,8 @@ def wrap_api_error(e: Exception, provider: str) -> TranslateError:
     return TranslateError("api", f"{provider} 호출 중 오류가 발생했습니다. ({name}: {detail})")
 
 
-_NUM = re.compile(r"\d[\d,\.]*\d|\d")
+# 숫자 중 "11월"의 11처럼 달(月)을 나타내는 것은 영어에서 November처럼 바뀌므로 검사하지 않는다
+_NUM = re.compile(r"(?:\d[\d,\.]*\d|\d)(?![\d,\.]*\s*월)")
 
 
 def check_segments(source: list[Segment], out: dict[str, str]) -> tuple[list[str], list[str]]:

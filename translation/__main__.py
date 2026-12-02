@@ -13,8 +13,7 @@ from common.config import ConfigError
 from common.logging import setup_logging
 
 from .base import TranslateError
-from .chatgpt_step import GPTProofreader
-from .claude_step import ClaudeTranslator
+from .factory import make_proofreader, make_translator
 from .pipeline import TranslationPipeline
 
 
@@ -31,8 +30,7 @@ def main(argv=None) -> int:
     try:
         article = CollectorService().fetch(args.article_id)
         pipeline = TranslationPipeline(
-            ClaudeTranslator.from_settings(),
-            None if args.skip_proofread else GPTProofreader.from_settings())
+            make_translator(), None if args.skip_proofread else make_proofreader())
         draft = pipeline.run(article, force=args.force)
     except (CollectError, TranslateError, ConfigError) as e:
         print(f"오류: {e}", file=sys.stderr)

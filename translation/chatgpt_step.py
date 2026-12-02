@@ -4,7 +4,8 @@ import json
 from common.config import Settings, get_settings, require
 from common.logging import get_logger
 
-from .base import BatchResult, TranslateError, check_segments, parse_flags, wrap_api_error
+from .base import BatchResult, TranslateError, check_segments, parse_flags
+from .openai_compat import GEMINI_BASE_URL, chat_json, make_client
 from .prompts import PROOFREAD_SCHEMA, PROOFREAD_SYSTEM, correction_message, proofread_prompt
 from .segments import Segment
 
@@ -12,17 +13,20 @@ log = get_logger("translation.chatgpt")
 
 
 class GPTProofreader:
-    def __init__(self, client, model: str, max_attempts: int = 3):
-        self.client, self.model, self.max_attempts = client, model, max_attempts
+    """교정 단계. OpenAI(ChatGPT)가 기본이고, Gemini 같은 OpenAI 호환 서비스도 같은 코드로 쓴다."""
+
+    def __init__(self, client, model: str, max_attempts: int = 3, label: str = "OpenAI"):
+        self.client, self.model, self.max_attempts, self.label = client, model, max_attempts, label
 
     @classmethod
     def from_settings(cls, settings: Settings | None = None) -> "GPTProofreader":
         s = require("OPENAI_API_KEY", "OPENAI_MODEL", settings=settings or get_settings())
-        try:
-            import openai
-        except ImportError:
-            raise TranslateError("setup", "openai 패키지가 없습니다. `pip install -r requirements.txt`를 실행하세요.")
-        return cls(openai.OpenAI(api_key=s.openai_api_key, max_retries=3, timeout=120.0), s.openai_model)
+        return cls(make_client(s.openai_api_key), s.openai_model)
+
+    @classmethod
+    def gemini(cls, settings: Settings | None = None) -> "GPTProofreader":
+        s = require("GEMINI_API_KEY", "GEMINI_MODEL", settings=settings or get_settings())
+        return cls(make_client(s.gemini_api_key, GEMINI_BASE_URL), s.gemini_model, label="Gemini")
 
     def proofread(self, title_ko: str, title_en: str, pairs: list[tuple[Segment, str]], hints: list[str],
                   flagged: list[dict]) -> BatchResult:
@@ -47,20 +51,4 @@ class GPTProofreader:
         raise TranslateError("bad_output", "교정 결과가 형식 검사를 통과하지 못했습니다: " + " / ".join(last_errors))
 
     def _call(self, messages: list[dict]) -> dict:
-        try:
-            resp = self.client.chat.completions.create(
-                model=self.model, messages=messages,
-                response_format={"type": "json_schema",
-                                 "json_schema": {"name": "proofread_result", "strict": True,
-                                                 "schema": PROOFREAD_SCHEMA}})
-        except Exception as e:
-            raise wrap_api_error(e, "OpenAI") from e
-        choice = resp.choices[0]
-        if getattr(choice, "finish_reason", None) == "length":
-            raise TranslateError("too_long", "기사가 너무 길어 교정이 중간에 끊겼습니다.")
-        if getattr(choice.message, "refusal", None):
-            raise TranslateError("bad_output", "ChatGPT가 교정을 거부했습니다.")
-        try:
-            return json.loads(choice.message.content)
-        except (TypeError, ValueError):
-            raise TranslateError("bad_output", "ChatGPT가 교정 결과를 정해진 형식으로 돌려주지 않았습니다.")
+        return chat_json(self.client, self.model, messages, PROOFREAD_SCHEMA, "proofread_result", self.label)

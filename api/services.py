@@ -11,8 +11,7 @@ from common.logging import get_logger
 from common.store import KST, Store
 from glossary.manager import GlossaryManager
 from publisher.service import Publisher
-from translation.chatgpt_step import GPTProofreader
-from translation.claude_step import ClaudeTranslator
+from translation.factory import make_proofreader, make_translator
 from translation.pipeline import TranslationPipeline
 
 from .jobs import JobManager
@@ -41,8 +40,8 @@ class Services:
         collector = CollectorService(store=store, settings=s)
 
         def pipeline_factory(skip_proofread: bool = False) -> TranslationPipeline:
-            return TranslationPipeline(ClaudeTranslator.from_settings(s),
-                                       None if skip_proofread else GPTProofreader.from_settings(s), store, settings=s)
+            return TranslationPipeline(make_translator(s), None if skip_proofread else make_proofreader(s), store,
+                                       settings=s)
 
         return cls(settings=s, store=store, collector=collector, watcher=Watcher(collector.client, store, s),
                    glossary=GlossaryManager(s), jobs=JobManager(),
