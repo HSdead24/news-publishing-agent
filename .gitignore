@@ -223,3 +223,6 @@ __marimo__/
 .streamlit/secrets.toml
 
 /local-context/
+
+# macOS
+.DS_Store
