@@ -1,0 +1,31 @@
+{
+  "_note": "교정 초안 → 웹앱 접점 예시. 서강 피플 기사 551968의 일부(사진 2장·캡션 포함). 영문은 모델 출력이 아니라 형식 설명용으로 직접 쓴 예시. 본문은 정제된 HTML, 사진·캡션은 figure/figcaption(합의사항 2-10, 2-11). 이 기사는 직제기구표 기관 중 확인이 필요한 명칭이 없어 confirm_items가 비어 있음(확인 표시 예시는 draft.confirm_example.json).",
+  "article_id": "551968",
+  "title_ko": "한국법학교수회 제18대 회장 선출",
+  "title_en": "Professor Lim Ji-bong Elected 18th President of the Korean Association of Law Professors",
+  "body_ko": "<p><strong>법학전문대학원 임지봉 교수,</strong></p><p><strong>한국법학교수회 제18대 회장 선출</strong></p><figure data-photo-id=\"p1\"><img src=\"https://www.sogang.ac.kr/dataview/board/610/f8f7a35d-1eda-419f-992c-773d2a96f9a1.jpg\"><figcaption>법학전문대학원 임지봉 교수</figcaption></figure><p>본교 법학전문대학원 임지봉 교수가 지난 11월 27일 서울 중구 중부등기소에서 열린 ‘사단법인 한국법학교수회 제18대 회장 선거’에서 신임 회장으로 당선됐다. 임기는 2027년 1월 1일부터 2028년 12월 31일까지 2년이다.</p><figure data-photo-id=\"p2\"><img src=\"https://www.sogang.ac.kr/dataview/board/610/3731ce10-6ef0-467a-8b29-1b120c6547fd.png\"><figcaption>한국법학교수회 회장 당선 기념사진</figcaption></figure>",
+  "body_en": "<p><strong>Professor Lim Ji-bong of the Law School,</strong></p><p><strong>Elected 18th President of the Korean Association of Law Professors</strong></p><figure data-photo-id=\"p1\"><img src=\"https://www.sogang.ac.kr/dataview/board/610/f8f7a35d-1eda-419f-992c-773d2a96f9a1.jpg\"><figcaption>Professor Lim Ji-bong of the Law School</figcaption></figure><p>Professor Lim Ji-bong of the Law School at Sogang University was elected as the new president in the 18th presidential election of the Korean Association of Law Professors, held on November 27 at the Jungbu Registry Office in Jung-gu, Seoul. His term runs for two years, from January 1, 2027 to December 31, 2028.</p><figure data-photo-id=\"p2\"><img src=\"https://www.sogang.ac.kr/dataview/board/610/3731ce10-6ef0-467a-8b29-1b120c6547fd.png\"><figcaption>Commemorative photo of the election as president of the Korean Association of Law Professors</figcaption></figure>",
+  "photos": [
+    {
+      "photo_id": "p1",
+      "source_url": "https://www.sogang.ac.kr/dataview/board/610/f8f7a35d-1eda-419f-992c-773d2a96f9a1.jpg",
+      "local_path": "data/images/551968/p1.jpg",
+      "position": 1,
+      "caption_ko": "법학전문대학원 임지봉 교수",
+      "caption_en": "Professor Lim Ji-bong of the Law School"
+    },
+    {
+      "photo_id": "p2",
+      "source_url": "https://www.sogang.ac.kr/dataview/board/610/3731ce10-6ef0-467a-8b29-1b120c6547fd.png",
+      "local_path": "data/images/551968/p2.png",
+      "position": 2,
+      "caption_ko": "한국법학교수회 회장 당선 기념사진",
+      "caption_en": "Commemorative photo of the election as president of the Korean Association of Law Professors"
+    }
+  ],
+  "confirm_items": [],
+  "glossary_source": "직제기구표_20261007.xlsx",
+  "proofread": "done",
+  "notices": [],
+  "updated_at": "2026-12-03T10:00:00+09:00"
+}

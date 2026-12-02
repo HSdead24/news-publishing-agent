@@ -1,0 +1,38 @@
+{
+  "_note": "기사 목록·신규 감지 접점 예시 (GY → 웹앱). 실제 서강대 기사 3건. status는 처리 상태, confirm_count는 초안의 담당자 확인 항목 개수(초안이 없으면 null). 합의사항.md 2·5·9번 참고.",
+  "articles": [
+    {
+      "article_id": "551975",
+      "url": "https://www.sogang.ac.kr/ko/detail/551975",
+      "board": "news",
+      "published_date": "2026-12-02",
+      "title_ko": "성래은 영원무역그룹 부회장에 명예경영학박사 학위 수여",
+      "status": "collected",
+      "confirm_count": null,
+      "first_seen_at": null
+    },
+    {
+      "article_id": "551959",
+      "url": "https://www.sogang.ac.kr/ko/detail/551959",
+      "board": "news",
+      "published_date": "2026-12-01",
+      "title_ko": "교수학습센터, ‘제7회 서강 K-MOOC 페스티벌’ 개최",
+      "status": "proofread",
+      "confirm_count": 2,
+      "first_seen_at": "2026-12-02T09:10:00+09:00"
+    },
+    {
+      "article_id": "551958",
+      "url": "https://www.sogang.ac.kr/ko/detail/551958",
+      "board": "news",
+      "published_date": "2026-12-01",
+      "title_ko": "서강 불문과 동문회 발전기금 전달식",
+      "status": "published",
+      "confirm_count": 0,
+      "first_seen_at": null
+    }
+  ],
+  "total": 982,
+  "page": 1,
+  "has_next": true
+}

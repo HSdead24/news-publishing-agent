@@ -1,0 +1,11 @@
+{
+  "_note": "게시 성공 응답 예시 (GY → 웹앱). ID·URL 값은 예시.",
+  "article_id": "551959",
+  "version": 1,
+  "status": "success",
+  "post_id": 123,
+  "post_url": "http://localhost:8080/?p=123",
+  "media_ids": [41, 42, 43],
+  "failed_stage": null,
+  "error": null
+}
