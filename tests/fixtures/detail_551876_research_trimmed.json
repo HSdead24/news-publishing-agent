@@ -1,0 +1,27 @@
+{
+  "_note": "연구 성과(configPkId 58) 상세 응답(2026-12-03 사용자 브라우저에서 복사)의 축약본. 확인용 케이스: (1) 캡션이 <br>로 두 줄에 걸쳐 여러 <strong>/<span>로 나뉨, (2) 맨 끝 '▶관련 링크:' 문단은 캡션이 아님(▲가 아니라 ▶), (3) 본문 첫 부분이 두 줄짜리 제목이고 title 필드와 다름, (4) 본문 중간 문단 일부는 생략.",
+  "_request": "GET https://www.sogang.ac.kr/api/api/v1/mainKo/BbsData?pkId=551876",
+  "statusCode": 200,
+  "responseMessage": "GET SUCCESS",
+  "data": {
+    "pkId": 551876,
+    "category": null,
+    "userName": "발전홍보팀",
+    "content": "<p style=\"min-height: 32px; line-height: 200%; text-align: center\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 20px\">화공생명공학과 류재건 교수 공동연구팀,</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 20px\">'밑칠' 한 번으로 오래가는 실리콘 배터리 기술 개발</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><img src=\"/dataview/board/58/166f82f3-c8b1-458f-bc58-38fc01d82d75.jpg\" style=\"margin: 0 auto\"></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">▲ (좌측부터) 화공생명공학과 류재건 교수, 권진용 석박통합과정</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">본교 화공생명공학과 류재건 교수 연구팀(제1저자: 권진용 석박통합과정생)은 한국화학연구원(KRICT) 김진철 박사 연구팀, 한양대학교 이태경 교수 연구팀과 공동 연구를 통해, 전극을 만들기 전 실리콘에 한 번 발라주는 것만으로 실리콘 음극의 구조 붕괴 문제를 해결하고 보조 재료를 거의 사용하지 않는 고성능 배터리 음극을 구현하는 데 성공했다.</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">해당 성과는 에너지 분야 국제 저명 학술지 Advanced Materials에 게재되었으며, 본 연구는 과학기술정보통신부·한국연구재단(NRF)의 지원을 받아 수행되었다.</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><img src=\"/dataview/board/58/f3edcf98-ac85-41e1-aa17-efc1d6a09533.jpg\" style=\"margin: 0 auto\"></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">▲ 기능성 프라이머 도입을 통한 고성능 실리콘 전극 구현 메커니즘(왼쪽)과 </span></strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\"><br></span><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">실리콘 고함량 전극의 수명 특성(오른쪽)</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">▶관련 링크:</span></strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\"> </span><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://advanced.onlinelibrary.wiley.com/doi/10.1002/adma.75684?af=R\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">https://advanced.onlinelibrary.wiley.com/doi/10.1002/adma.75684?af=R</span></a></p>",
+    "isTop": "Y",
+    "secret": "Y",
+    "regDate": "20261119113825",
+    "viewCount": 243,
+    "fileValue1": "https://www.sogang.ac.kr/file-fe-prd/board/58/551876_1.jpg?sg=sp_류재건_권진용_썸네일.jpg",
+    "fileValue2": null,
+    "title": "'밑칠' 한 번으로 오래가는 실리콘 배터리 기술 개발",
+    "configPkId": 58,
+    "previousId": 551871,
+    "previousTitle": "분자-전하 간 에너지 전달 연구로 Nature Communications에 논문 게재",
+    "afterId": 551976,
+    "afterTitle": "화학 분야 최고 권위 학술지 JACS 논문 게재",
+    "del": "N",
+    "description": "화공생명공학과 류재건 교수 연구팀(권진용 석박통합과정생)",
+    "link": null
+  }
+}
