@@ -10,6 +10,7 @@ NAME_STYLE = ("Korean personal names: use Revised Romanization with a hyphenated
 COMMON_RULES = f"""
 Rules
 1. Faithfulness: do not add, omit, or embellish information. Keep every number, date, unit, quotation and proper noun.
+   The English title must translate the Korean `title` field only: never add names or details from the body to it.
 2. Official names: whenever the glossary below gives an English name for a Korean term AND the term refers to
    Sogang University's own unit, use that English name EXACTLY (same wording and capitalization). Never paraphrase it.
    If the same words refer to another institution's unit or are used generically (for example "전국 25개 법학전문대학원"
@@ -33,7 +34,9 @@ Rules
    corresponding words, never change href values, never translate URLs/e-mail addresses, never add other tags.
 7. Segment ids must be returned unchanged, and every segment must be returned.
 8. Photo captions are short noun phrases without a final period; "(좌측부터)" → "(From left)".
-9. Tone: clear, formal university-news English.
+9. Alumni notation: "(경영 76)" = department and admission year → "(Business Administration '76)"; "MBA 31기" =
+   the 31st cohort (a sequence number, NOT a year) → "31st MBA cohort", never "Class of '31".
+10. Tone: clear, formal university-news English.
 """.strip()
 
 TRANSLATE_SYSTEM = (
@@ -46,7 +49,7 @@ PROOFREAD_SYSTEM = (
     "Compare them carefully: fix mistranslations, omissions, additions, wrong numbers or names, terminology, "
     "and then polish English grammar, word choice and style. Change only what needs changing; if a segment is already "
     "correct, return it unchanged.\n\n" + COMMON_RULES +
-    "\n10. In `changes`, give one short note in Korean per segment you changed (what you fixed and why).")
+    "\n11. In `changes`, give one short note in Korean per segment you changed (what you fixed and why).")
 
 
 def _glossary_block(hints: list[str]) -> str:

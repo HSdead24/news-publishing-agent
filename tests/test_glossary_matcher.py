@@ -97,3 +97,17 @@ def test_department_suffixes_are_allowed(g):
     for text, ko in [("경영학부 교수", "경영학"), ("국어국문학과는", "국어국문학"), ("영미어문전공 교수", "영미어문")]:
         assert [m.ko for m in g.find(text)] == [ko], text
     assert g.find("경영학부모임") == [] or [m.ko for m in g.find("경영학부모임")] == ["경영학"]  # 어떤 쪽이든 오류 없이 처리
+
+
+def test_category_headings_are_not_matched_as_official_names(g):
+    # '대학'(= Colleges)은 직제기구표의 분류 제목이다. 기사의 '대학 발전', '대학의 미래'는 일반 단어다.
+    assert g.find("대학 발전의 주요 성과와 대학의 미래 비전") == []
+    assert [m.ko for m in g.find("인문대학과 대학 교수")] == ["인문대학"]
+
+
+def test_parenthesis_in_official_name_is_optional(g):
+    ms = g.find("기술경영전문대학원 학생")
+    assert ms[0].en == "Graduate School of MOT(Management of Technology)"
+    assert missing_official_names(ms, "A student of the Graduate School of MOT.") == []
+    assert missing_official_names(ms, "A student of the Graduate School of MOT (Management of Technology).") == []
+    assert missing_official_names(ms, "A student of the technology management school.")[0].ko == "기술경영전문대학원"

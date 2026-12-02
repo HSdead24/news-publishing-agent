@@ -22,7 +22,9 @@ def load(name: str) -> dict:
 def article_list() -> list[dict]:
     items = load("article_list.sample.json")["articles"]
     status = {"551975": "collected", "551959": "proofread", "551958": "published"}  # 화면에서 여러 상태를 볼 수 있게
-    return [{**a, "status": status.get(a["article_id"], "collected")} for a in items]
+    confirm = {"551959": 2, "551958": 0}  # 초안이 있는 기사만 값이 있다(551959의 초안은 확인 항목 2건짜리 샘플)
+    return [{**a, "status": status.get(a["article_id"], "collected"), "confirm_count": confirm.get(a["article_id"])}
+            for a in items]
 
 
 def draft(article_id: str) -> dict:
@@ -46,8 +48,8 @@ def glossary_preview() -> dict:
 
 
 def stats(today: date) -> dict:
-    return {"date": today.isoformat(), "new_articles": 2, "review_pending": 1, "published_today": 3,
-            "publish_failed": 1}
+    return {"date": today.isoformat(), "new_articles": 2, "review_pending": 1, "needs_confirmation": 1,
+            "confirm_items_total": 2, "published_today": 3, "publish_failed": 1}
 
 
 SAMPLE_PUBLISH_SCENARIOS = ("success", "photo_only_fail", "unknown")

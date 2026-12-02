@@ -240,3 +240,16 @@ def test_watcher_catches_up_after_long_pause(env):
         site.add(100 + i, f"20261201{10 + i:02d}0000")
     clock["now"] = datetime(2026, 12, 3, 9, 0, tzinfo=KST)
     assert len(w.run_once()[Board.NEWS].new) == 12
+
+
+def test_fetch_force_reparses_the_body_but_reuses_downloaded_photos(env):
+    settings, site, client, store = env
+    svc = CollectorService(client, store, settings)
+    svc.fetch("551959")
+    detail_calls = lambda: sum(1 for p in site.requests if p.endswith("/BbsData"))
+    images = lambda: sum(1 for p in site.requests if p.startswith("/dataview/"))
+    d0, i0 = detail_calls(), images()
+    svc.fetch("551959")                      # 저장된 결과를 그대로 쓴다
+    assert (detail_calls(), images()) == (d0, i0)
+    svc.fetch("551959", force=True)          # 본문은 다시 받아 정제하지만 이미 받은 사진은 재사용한다
+    assert detail_calls() == d0 + 1 and images() == i0

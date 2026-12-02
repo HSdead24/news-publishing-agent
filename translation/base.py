@@ -49,6 +49,13 @@ def wrap_api_error(e: Exception, provider: str) -> TranslateError:
 
 
 # 숫자 중 "11월"의 11처럼 달(月)을 나타내는 것은 영어에서 November처럼 바뀌므로 검사하지 않는다
+_NUM_WORDS = {
+    0: ["zero"], 1: ["one", "first", "single", "once"], 2: ["two", "second", "twice", "both", "double", "dual"],
+    3: ["three", "third", "triple"], 4: ["four", "fourth"], 5: ["five", "fifth"], 6: ["six", "sixth"],
+    7: ["seven", "seventh"], 8: ["eight", "eighth"], 9: ["nine", "ninth"], 10: ["ten", "tenth"],
+    11: ["eleven", "eleventh"], 12: ["twelve", "twelfth"], 13: ["thirteen"], 14: ["fourteen"], 15: ["fifteen"],
+    16: ["sixteen"], 17: ["seventeen"], 18: ["eighteen"], 19: ["nineteen"], 20: ["twenty", "twentieth"],
+}
 _NUM = re.compile(r"(?:\d[\d,\.]*\d|\d)(?![\d,\.]*\s*월)")
 
 
@@ -78,9 +85,14 @@ def check_segments(source: list[Segment], out: dict[str, str]) -> tuple[list[str
         if sorted(src_links) != sorted(out_links):
             errors.append(f"{s.id}: 링크 주소(href)가 원문과 다릅니다. 원문 링크를 그대로 유지하세요.")
         out_plain = plain_text(text).replace(",", "")
+        out_lower = out_plain.lower()
         for num in _NUM.findall(plain_text(s.html)):
-            if num.replace(",", "") not in out_plain:
-                notes.append(f"{s.id}: 원문의 숫자 '{num}'이 번역문에 보이지 않습니다.")
+            n = num.replace(",", "")
+            if n in out_plain:
+                continue
+            if n.isdigit() and int(n) in _NUM_WORDS and re.search(r"\b(" + "|".join(_NUM_WORDS[int(n)]) + r")\b", out_lower):
+                continue  # 영어는 작은 숫자를 단어로 쓴다: 제1저자 → first author, ISO 3종 → three
+            notes.append(f"{s.id}: 원문의 숫자 '{num}'이 번역문에 보이지 않습니다.")
     return errors, notes
 
 

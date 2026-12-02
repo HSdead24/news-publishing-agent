@@ -147,3 +147,44 @@ def test_lists_and_headings_kept():
 def test_text_is_escaped():
     out, _ = clean("<p>A &lt; B &amp; C</p>")
     assert out == "<p>A &lt; B &amp; C</p>"
+
+
+# --- 실제 기사(551889)에서 찾은 구조: 캡션이 사진과 같은 문단, 링크로 감싼 사진 ---------------------
+@pytest.mark.parametrize("html", [
+    '<p><img src="/a.jpg"><br><strong>▲ 설명 하나</strong></p>',       # 사진 뒤에 캡션
+    '<p><strong>▲ 설명 하나</strong><br><img src="/a.jpg"></p>',       # 사진 앞에 캡션
+    '<p style="text-align:center"><img src="/a.jpg"><br/><span><strong>▲ 설명 하나</strong></span></p>',
+])
+def test_caption_in_the_same_paragraph_as_the_photo_is_attached(html):
+    out, ctx = clean(html)
+    assert ctx.photos[0].caption_ko == "설명 하나"
+    assert out == ('<figure data-photo-id="p1"><img src="https://www.sogang.ac.kr/a.jpg">'
+                   '<figcaption>설명 하나</figcaption></figure>')
+    assert ctx.warnings == []  # '글과 사진이 섞여 있어' 경고가 더 이상 나오지 않는다
+
+
+def test_photo_wrapped_in_a_link_keeps_the_link_and_leaves_no_empty_paragraph():
+    out, ctx = clean('<p>끝 문단</p><p><a href="https://give.sogang.ac.kr/"><img src="/b.png"></a></p>')
+    assert out == ('<p>끝 문단</p><figure data-photo-id="p1" data-link="https://give.sogang.ac.kr/">'
+                   '<img src="https://www.sogang.ac.kr/b.png"></figure>')
+    assert ctx.photos[0].link == "https://give.sogang.ac.kr/"
+    out, _ = clean('<p><a href="javascript:x()"><img src="/b.png"></a></p>')  # 위험한 링크는 버린다
+    assert "data-link" not in out
+
+
+def test_a_caption_inside_the_photo_paragraph_does_not_steal_the_next_paragraph():
+    out, ctx = clean('<p><img src="/a.jpg"><br><strong>▲ 첫째</strong></p><p>▲ 다음 사진 설명</p><p><img src="/b.jpg"></p>')
+    assert ctx.photos[0].caption_ko == "첫째" and ctx.photos[1].caption_ko is None
+    assert "<p>▲ 다음 사진 설명</p>" in out
+
+
+def test_article_551889_like_structure():
+    body = ('<p><strong>제목</strong></p><p><img src="/a.jpg"><br><strong>▲ 반갑게 인사하는 동문들</strong></p>'
+            '<p>본문 문단입니다.</p><p><img src="/b.jpg"></p><p><strong>▲ 축사를 전하는 회장</strong></p>'
+            '<p><strong>▲ 성과를 발표하는 부총장</strong><br><img src="/c.jpg"></p>'
+            '<p><a href="https://give.sogang.ac.kr/"><img src="/banner.jpg"></a></p>')
+    out, ctx = clean(body)
+    assert [p.caption_ko for p in ctx.photos] == ["반갑게 인사하는 동문들", "축사를 전하는 회장", "성과를 발표하는 부총장", None]
+    assert ctx.photos[3].link == "https://give.sogang.ac.kr/"
+    assert "▲" not in out and "<p></p>" not in out and "<a></a>" not in out and 'href="https://give.sogang.ac.kr/"></a>' not in out
+    assert ctx.warnings == []

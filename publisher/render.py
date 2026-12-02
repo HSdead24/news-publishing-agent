@@ -72,8 +72,13 @@ def render_content(article_id: str, version: int, body: str, media: dict[str, Me
         caption = cap.decode_contents() if cap else ""
         alt = html.escape(cap.get_text().strip(), quote=True) if cap else ""
         figcaption = f'<figcaption class="wp-element-caption">{caption}</figcaption>' if caption else ""
-        block = (f'<!-- wp:image {{"id":{ref.id},"sizeSlug":"large","linkDestination":"none"}} -->'
-                 f'<figure class="wp-block-image size-large"><img src="{html.escape(ref.url, quote=True)}" alt="{alt}" '
-                 f'class="wp-image-{ref.id}">{figcaption}</figure><!-- /wp:image -->')
+        link = (fig.get("data-link") or "").strip()
+        link = link if link.lower().startswith(("http://", "https://")) else ""  # 사진이 링크로 감싸져 있던 경우
+        img = f'<img src="{html.escape(ref.url, quote=True)}" alt="{alt}" class="wp-image-{ref.id}">'
+        if link:
+            img = f'<a href="{html.escape(link, quote=True)}">{img}</a>'
+        dest = "custom" if link else "none"
+        block = (f'<!-- wp:image {{"id":{ref.id},"sizeSlug":"large","linkDestination":"{dest}"}} -->'
+                 f'<figure class="wp-block-image size-large">{img}{figcaption}</figure><!-- /wp:image -->')
         fig.replace_with(BeautifulSoup(block, "html.parser"))
     return soup.decode(formatter=FMT) + "\n" + marker(article_id, version)

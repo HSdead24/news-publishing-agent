@@ -154,3 +154,14 @@ def test_dangerous_html_is_removed_before_publishing(env):
     for bad in ("<script", "onclick", "javascript:", "evil.example.com", "<style"):
         assert bad not in c, bad
     assert "Safe text" in c and "youtube.com/embed/abc" in c and ">Hi</p>" in c and ">link</a>" in c  # 글은 남긴다
+
+
+def test_linked_photo_keeps_its_link_in_wordpress_and_unsafe_links_are_dropped():
+    from publisher.render import MediaRef, render_content
+
+    fig = '<figure data-photo-id="p1" data-link="{}"><img src="x"></figure>'
+    html = render_content("1", 1, fig.format("https://give.sogang.ac.kr/"), {"p1": MediaRef(7, "http://wp/u.jpg")})
+    assert '<a href="https://give.sogang.ac.kr/"><img ' in html and 'src="http://wp/u.jpg"' in html  # 속성 순서는 상관없다
+    assert '"linkDestination":"custom"' in html and html.index("<a ") < html.index("<img ") < html.index("</a>")
+    html = render_content("1", 1, fig.format("javascript:evil()"), {"p1": MediaRef(7, "http://wp/u.jpg")})
+    assert "javascript" not in html and "<a " not in html and '"linkDestination":"none"' in html

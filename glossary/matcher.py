@@ -31,6 +31,10 @@ _WORDCHAR = re.compile(r"[0-9A-Za-z가-힣]")
 _HANGUL = re.compile(r"[가-힣]")
 
 
+# 직제기구표의 분류 제목(예: '대학' = Colleges)은 기사에서 '대학 발전'처럼 일반 단어로 쓰인다. 공식 명칭이 아니므로 찾지 않는다.
+GENERIC_TERMS = {"대학", "대학본부", "부속기관", "부설연구기관", "부속교육기관", "기타기관", "전문대학원", "특수대학원"}
+
+
 @dataclass
 class Match:
     ko: str
@@ -86,6 +90,8 @@ class Glossary:
         self._load()
         candidates: list[Match] = []
         for term in self._terms:
+            if term in GENERIC_TERMS:
+                continue
             start = text.find(term)
             while start != -1:
                 end = start + len(term)
@@ -144,4 +150,10 @@ def missing_official_names(matches: list[Match], english_text: str) -> list[Matc
     모델이 공식 명칭 대신 자기 표현으로 바꿨는지 잡아내는 안전장치다. (태그는 무시하고 대소문자도 무시)
     """
     plain = _norm_en(re.sub(r"<[^>]+>", " ", english_text))
-    return [m for m in unique_terms(matches) if not m.ambiguous and _norm_en(m.en) not in plain]
+
+    def present(en: str) -> bool:
+        # 공식 영문명 끝의 괄호(예: 'Graduate School of MOT(Management of Technology)')는 빼고 써도 인정한다
+        base = re.sub(r"\s*\([^)]*\)\s*$", "", en)
+        return any(_norm_en(v) in plain for v in {en, base} if v)
+
+    return [m for m in unique_terms(matches) if not m.ambiguous and not present(m.en)]

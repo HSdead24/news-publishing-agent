@@ -37,12 +37,14 @@ class LiveBackend:
     def search(self, date_from: date, date_to: date, boards: list[Board] | None) -> list[dict]:
         found = self.svc.collector.search(date_from, date_to, boards)
         rows = {r["article_id"]: r for r in self.svc.store.list_articles()}
+        counts = self.svc.store.draft_confirm_counts()
         out = []
         for a in found:
             d = a.model_dump(mode="json")
             row = rows.get(a.article_id, {})
             d["status"] = row.get("status", "collected")
             d["first_seen_at"] = row.get("first_seen_at")
+            d["confirm_count"] = counts.get(a.article_id)  # 초안이 없으면 null
             out.append(d)
         return out
 
@@ -56,6 +58,7 @@ class LiveBackend:
                 "published_date": row["published_date"], "title_ko": row["title_ko"], "status": row["status"],
                 "source": row["source"], "first_seen_at": row["first_seen_at"], "updated_at": row["updated_at"],
                 "has_draft": self.svc.store.get_stage(article_id, "draft") is not None,
+                "confirm_count": self.svc.store.draft_confirm_counts().get(article_id),
                 "translate_job": job.public() if job else None,
                 "last_publish": latest["payload"] if latest else None}
 
@@ -64,7 +67,7 @@ class LiveBackend:
 
         def run(progress):
             progress("collect", TRANSLATE_LABELS["collect"])
-            article = svc.collector.fetch(article_id)
+            article = svc.collector.fetch(article_id, force=force)
             pipeline = svc.pipeline_factory(skip_proofread)
             draft = pipeline.run(article, force=force, progress=lambda st: progress(st, TRANSLATE_LABELS[st]))
             return {"confirm_items": len(draft.confirm_items)}
@@ -112,9 +115,14 @@ class LiveBackend:
     def stats(self) -> dict:
         today = datetime.now(KST).date().isoformat()
         st = self.svc.store
+        counts = st.draft_confirm_counts()
+        waiting = [r["article_id"] for r in st.list_articles() if r["status"] in ("translated", "proofread")]
+        with_items = [counts[a] for a in waiting if counts.get(a, 0) > 0]
         return {"date": today,
                 "new_articles": st.count_articles("collected", source="watch"),
                 "review_pending": st.count_articles("proofread"),
+                "needs_confirmation": len(with_items),           # 담당자 확인이 필요한 항목이 있는 기사 수
+                "confirm_items_total": sum(with_items),           # 그 기사들의 확인 항목 총 개수
                 "published_today": st.published_on(today),
                 "publish_failed": st.count_articles("publish_failed")}
 
@@ -148,15 +156,22 @@ class SampleBackend:
 
     def search(self, date_from, date_to, boards):
         wanted = {b.value for b in boards} if boards else None
-        return [a for a in sample.article_list()
+        return [self._with_confirm(a) for a in sample.article_list()
                 if date_from.isoformat() <= a["published_date"] <= date_to.isoformat()
                 and (wanted is None or a["board"] in wanted)]
+
+    def _with_confirm(self, item: dict) -> dict:
+        """샘플 번역을 마친 기사는 초안의 확인 항목 개수를 목록에도 보여 준다."""
+        if item["article_id"] in self._drafts:
+            return {**item, "confirm_count": len(sample.draft(item["article_id"])["confirm_items"])}
+        return item
 
     def article(self, article_id):
         item = next((a for a in sample.article_list() if a["article_id"] == article_id), None)
         if not item:
             raise NotFound(f"기사 {article_id}를 찾을 수 없습니다. (샘플 모드: 샘플 기사 {', '.join(a['article_id'] for a in sample.article_list())})")
         job = self.svc.jobs.latest("translate", article_id)
+        item = self._with_confirm(item)
         return {**item, "source": "search", "updated_at": None, "has_draft": article_id in self._drafts,
                 "translate_job": job.public() if job else None,
                 "last_publish": self._publishes.get(article_id)}

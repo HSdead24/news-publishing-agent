@@ -63,9 +63,10 @@ class CollectorService:
         return out
 
     # --- 기사 가져오기 ------------------------------------------
-    def fetch(self, article_id: str) -> CollectedArticle:
-        """본문·사진·캡션을 가져와 정제하고 사진을 내려받는다. 이미 끝난 기사는 저장된 결과를 쓴다."""
-        cached = self.store.get_stage(article_id, "detail")
+    def fetch(self, article_id: str, force: bool = False) -> CollectedArticle:
+        """본문·사진·캡션을 가져와 정제하고 사진을 내려받는다. 이미 끝난 기사는 저장된 결과를 쓴다.
+        force=True면 저장된 수집 결과를 버리고 본문을 다시 정제한다(사진 파일은 이미 받은 것을 재사용)."""
+        cached = None if force else self.store.get_stage(article_id, "detail")
         if cached:
             article = CollectedArticle.model_validate(cached)
             if all(p.local_path and resolve_local(p.local_path).exists() for p in article.photos):

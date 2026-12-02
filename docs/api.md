@@ -50,7 +50,7 @@ GET  /articles/551968/draft            → 교정된 초안
 ```
 - `step`: `collect`(기사 가져오는 중) → `translate`(번역 중) → `proofread`(교정 중) → `assemble`(초안 만드는 중) → `done`. 화면의 진행 표시에 쓰세요.
 - 같은 기사의 번역이 진행 중에 다시 요청되면 새로 시작하지 않고 진행 중인 작업을 돌려줍니다(`already_running: true`).
-- `?force=true`: 저장된 번역·교정 결과를 쓰지 않고 처음부터 다시. `?skip_proofread=true`: ChatGPT 교정 없이 번역만(개발용).
+- `?force=true`: 저장된 **수집·번역·교정 결과를 모두 버리고** 처음부터 다시(본문을 다시 받아 정제. 사진 파일은 재사용). `?skip_proofread=true`: ChatGPT 교정 없이 번역만(개발용).
 - 작업 기록은 **서버를 다시 켜면 사라집니다.** 초안(`/draft`)은 남아 있습니다.
 
 ```js
@@ -78,8 +78,8 @@ async function translate(id, onProgress) {
 ### 기사
 | 요청 | 설명 |
 | --- | --- |
-| `GET /articles?from=2026-11-25&to=2026-12-02&board=news&board=people` | 기간(KST, 양끝 포함, 최대 31일)·게시판(news/people/research, 생략하면 전체)으로 기사 목록. 3개 게시판을 조회해 수 초 걸릴 수 있음. 응답 `{"count", "articles": [{article_id, url, board, published_date, title_ko, published_at, status, first_seen_at}]}` — 형식은 `contracts/article_list.sample.json` |
-| `GET /articles/{id}` | 기사 한 건의 상태: `status`, `has_draft`, `translate_job`(최근 번역 작업), `last_publish`(최근 게시 결과) |
+| `GET /articles?from=2026-11-25&to=2026-12-02&board=news&board=people` | 기간(KST, 양끝 포함, 최대 31일)·게시판(news/people/research, 생략하면 전체)으로 기사 목록. 3개 게시판을 조회해 수 초 걸릴 수 있음. 응답 `{"count", "articles": [{article_id, url, board, published_date, title_ko, published_at, status, first_seen_at, **confirm_count**}]}` — `confirm_count`는 초안의 담당자 확인 항목 개수(초안이 없으면 `null`). 형식은 `contracts/article_list.sample.json` |
+| `GET /articles/{id}` | 기사 한 건의 상태: `status`, `has_draft`, `confirm_count`(확인 항목 개수), `translate_job`(최근 번역 작업), `last_publish`(최근 게시 결과) |
 
 ### 번역
 | 요청 | 설명 |
@@ -88,7 +88,11 @@ async function translate(id, onProgress) {
 | `GET /jobs/{job_id}` | 작업 진행 상태(`queued`/`running`/`succeeded`/`failed`) |
 | `GET /articles/{id}/draft` | 교정된 영문 초안. 형식은 `contracts/draft.sample.json`, 확인 항목은 `contracts/draft.confirm_example.json`. 초안이 없으면 404 |
 
-초안의 `confirm_items`는 **담당자가 확인해야 하는 명칭**이고, 본문(`body_en`)·제목(`title_en`)에서는 `<mark data-confirm-id="c1">…</mark>`로 표시됩니다. 확정하면 `mark`만 벗기고 목록에서 뺍니다. (`합의사항.md` 2-7, 6-8)
+사진이 링크로 감싸져 있던 경우(예: 기부 배너) `photos[].link`에 주소가 있고 본문 `<figure data-photo-id="p7" data-link="주소">`로 표시됩니다. 편집기가 `data-link`를 보존하면 게시 때 사진이 그 주소로 연결됩니다(합의사항 9-10).
+
+**확인 필요 표시는 두 단계로 보여 주길 권합니다**: ① 기사 목록·상단에는 "확인 필요 (N)" = **확인할 항목이 있는 기사 수**(`GET /stats/today`의 `needs_confirmation`), 각 기사 행에는 항목 수(`confirm_count`) ② 기사에 들어가면 항목 하나하나(`confirm_items`)와 본문의 표시. 서버의 개수는 **초안이 만들어질 때의 값**이므로, 담당자가 해결한 항목은 웹앱이 빼고 보여 주세요.
+
+초안의 `confirm_items`는 **담당자가 확인해야 하는 명칭**이고 항목마다 `label`(담당자에게 그대로 보여 줄 문장)이 있습니다. `reason`(`not_in_glossary` 등)은 화면 분기용 코드이니 **화면에 그대로 내지 마세요.** 본문(`body_en`)·제목(`title_en`)에서는 `<mark data-confirm-id="c1">…</mark>`로 표시됩니다. 확정하면 `mark`만 벗기고 목록에서 뺍니다. (`합의사항.md` 2-7, 6-8)
 
 ### 게시
 | 요청 | 설명 |
@@ -110,12 +114,12 @@ async function translate(id, onProgress) {
 ### 정기 감시와 집계(플로팅 창)
 | 요청 | 설명 |
 | --- | --- |
-| `GET /stats/today` | `{"date", "new_articles", "review_pending", "published_today", "publish_failed"}` |
+| `GET /stats/today` | `{"date", "new_articles", "review_pending", "needs_confirmation", "confirm_items_total", "published_today", "publish_failed"}` |
 | `GET /watch/new?limit=50` | 감시가 새로 발견했고 아직 번역 대상으로 선택되지 않은 기사 목록(`status: collected`) |
 | `GET /watch/status` | 게시판별 감시 시작 시각·마지막 확인·마지막 오류 |
 | `POST /watch/run` | 지금 한 번 확인 |
 
-집계의 정의(`합의사항.md` 8-6): `new_articles` = 감시가 발견했고 아직 번역을 시작하지 않은 기사 수 · `review_pending` = 이전 날짜 포함 교정이 끝나 검토를 기다리는 초안 수 · `published_today` = KST 오늘 게시에 성공한 **고유 기사 수** · `publish_failed` = 현재 게시 실패 상태인 기사 수. 웹앱이 승인 상태까지 포함해 직접 계산하려면 이 값은 참고만 하세요.
+집계의 정의(`합의사항.md` 8-6): `new_articles` = 감시가 발견했고 아직 번역을 시작하지 않은 기사 수 · `review_pending` = 이전 날짜 포함 교정이 끝나 검토를 기다리는 초안 수 · `needs_confirmation` = 그중 **담당자 확인 항목이 있는 기사 수**, `confirm_items_total` = 그 항목의 총 개수 · `published_today` = KST 오늘 게시에 성공한 **고유 기사 수** · `publish_failed` = 현재 게시 실패 상태인 기사 수. 웹앱이 승인 상태까지 포함해 직접 계산하려면 이 값은 참고만 하세요.
 서버를 켜면 `WATCH_ENABLED=true`(기본)일 때 10분마다 자동으로 확인합니다.
 
 ### 용어표

@@ -107,7 +107,8 @@ def test_sample_publish_scenarios(sample_client, scenario, status, stage):
 
 def test_sample_misc_endpoints_match_contract_shapes(sample_client):
     s = sample_client.get("/stats/today").json()
-    assert set(s) == {"date", "new_articles", "review_pending", "published_today", "publish_failed"}
+    assert set(s) == {"date", "new_articles", "review_pending", "needs_confirmation", "confirm_items_total",
+                      "published_today", "publish_failed"}
     assert sample_client.get("/watch/new").json()["count"] == 2
     assert set(sample_client.get("/watch/status").json()["boards"]) == {"news", "people", "research"}
     p = sample_client.post("/glossary/preview", files={"file": ("x.xlsx", b"abc")}).json()
@@ -138,6 +139,15 @@ def test_cors_allows_local_web_app_and_electron_only(sample_client):
 
 
 # ═══ 실제(live) 모드: 가짜 외부 서버를 붙여 전체 흐름 검증 ═══════════════
+_GLOSSARY = Glossary()
+
+
+def _with_official_names(seg):
+    """가짜 번역기: 문단에 용어표 단어가 있으면 공식 영문명을 그대로 써 준다(실제 모델이 해야 하는 일)."""
+    from translation.segments import plain_text
+    return f"EN[{seg.id}] " + " ".join(m.en for m in _GLOSSARY.find(plain_text(seg.html)))
+
+
 class Live:
     def __init__(self, tmp_path):
         self.tmp = tmp_path
@@ -150,7 +160,7 @@ class Live:
         gdir = tmp_path / "glossary"
         gdir.mkdir()
         shutil.copyfile(ROOT / "glossary" / "glossary.json", gdir / "glossary.json")
-        self.translator, self.proof = FakeTranslator(), FakeProof()
+        self.translator, self.proof = FakeTranslator(fn=_with_official_names), FakeProof()
         self.pipeline_error = None
         wp_client = WordPressClient("http://wp.test", "u", "p", transport=httpx.MockTransport(self.wp))
 
@@ -305,3 +315,46 @@ def test_job_manager_records_unexpected_errors_without_leaking_details():
         time.sleep(0.02)
     assert j.error["kind"] == "internal" and "logs/app.log" in j.error["message"] and "division" not in j.error["message"]
     jm.shutdown()
+
+
+# ═══ 기사 단위 '확인 필요' 표시: 목록에는 기사 수, 기사에 들어가면 항목 수 ═══════════════
+def test_live_confirm_counts_per_article_and_in_totals(live):
+    from translation.base import Flag
+
+    live.site.add(551959, "20261201111619", 143, "뉴스 기사")
+    live.site.add(551958, "20261201103009", 143, "다른 기사")
+    live.translator.flags = [Flag("K-MOOC", "K-MOOC")]  # 551959 본문에 있는 용어 → 확인 항목 1건
+    live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"})
+    before = live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()["articles"]
+    assert {a["article_id"]: a["confirm_count"] for a in before} == {"551959": None, "551958": None}  # 초안이 아직 없다
+
+    wait_job(live.client, live.client.post("/articles/551959/translate").json()["job_id"])
+    items = live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()["articles"]
+    assert {a["article_id"]: a["confirm_count"] for a in items} == {"551959": 1, "551958": None}
+    assert live.client.get("/articles/551959").json()["confirm_count"] == 1
+    draft = live.client.get("/articles/551959/draft").json()
+    assert len(draft["confirm_items"]) == 1
+    assert draft["confirm_items"][0]["label"] == "공식 영문명이 확실하지 않음 — 확인 필요"  # 코드가 아닌 담당자용 문장
+
+    s = live.client.get("/stats/today").json()
+    assert s["needs_confirmation"] == 1 and s["confirm_items_total"] == 1 and s["review_pending"] == 1
+
+
+def test_articles_without_confirm_items_are_not_counted_as_needing_confirmation(live):
+    live.site.add(551959, "20261201111619", 143, "뉴스 기사")
+    live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"})
+    wait_job(live.client, live.client.post("/articles/551959/translate").json()["job_id"])
+    s = live.client.get("/stats/today").json()
+    assert s["review_pending"] == 1 and s["needs_confirmation"] == 0 and s["confirm_items_total"] == 0
+    assert live.client.get("/articles/551959").json()["confirm_count"] == 0
+
+
+def test_sample_mode_list_and_detail_agree_on_confirm_counts(sample_client):
+    def listed(i):
+        r = sample_client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()["articles"]
+        return next(a["confirm_count"] for a in r if a["article_id"] == i)
+
+    assert (listed("551959"), listed("551975"), listed("551958")) == (2, None, 0)
+    assert sample_client.get("/articles/551959").json()["confirm_count"] == 2
+    wait_job(sample_client, sample_client.post("/articles/551975/translate").json()["job_id"])
+    assert listed("551975") == 2 and sample_client.get("/articles/551975").json()["confirm_count"] == 2

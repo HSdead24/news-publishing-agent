@@ -127,6 +127,18 @@ class Store:
         with self._conn() as c:
             return c.execute(sql, args).fetchone()[0]
 
+    def draft_confirm_counts(self) -> dict[str, int]:
+        """초안이 있는 기사별 담당자 확인 항목 개수(초안이 만들어질 때의 값). 초안이 없는 기사는 들어 있지 않다."""
+        with self._conn() as c:
+            rows = c.execute("SELECT article_id, payload FROM stage_results WHERE stage='draft' AND ok=1").fetchall()
+        out = {}
+        for r in rows:
+            try:
+                out[r["article_id"]] = len(json.loads(r["payload"]).get("confirm_items", []))
+            except (TypeError, ValueError):
+                continue
+        return out
+
     def published_on(self, day_kst: str) -> int:
         """해당 날짜(KST, YYYY-MM-DD)에 게시에 성공한 고유 기사 수."""
         with self._conn() as c:

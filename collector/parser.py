@@ -178,14 +178,14 @@ def _is_caption(node) -> bool:
         and _norm(node.get_text()).strip().startswith(CAPTION_MARK)
 
 
-def _photo_from(img: Tag, ctx: _Ctx) -> Photo | None:
+def _photo_from(img: Tag, ctx: _Ctx, link: str | None = None) -> Photo | None:
     src = (img.get("src") or "").strip()
     if not src:
         return None
     if src.lower().startswith("data:"):
         ctx.warn("본문에 포함된 인라인(data:) 사진은 수집하지 못함")
         return None
-    photo = Photo(photo_id=f"p{len(ctx.photos) + 1}", source_url=_abs(src), position=len(ctx.photos) + 1)
+    photo = Photo(photo_id=f"p{len(ctx.photos) + 1}", source_url=_abs(src), position=len(ctx.photos) + 1, link=link)
     ctx.photos.append(photo)
     return photo
 
@@ -220,7 +220,8 @@ def _table(node: Tag, ctx: _Ctx) -> str:
 
 def _render_figure(p: Photo) -> str:
     cap = f"<figcaption>{html.escape(p.caption_ko, quote=False)}</figcaption>" if p.caption_ko else ""
-    return f'<figure data-photo-id="{p.photo_id}"><img src="{html.escape(p.source_url, quote=True)}">{cap}</figure>'
+    link = f' data-link="{html.escape(p.link, quote=True)}"' if p.link else ""
+    return f'<figure data-photo-id="{p.photo_id}"{link}><img src="{html.escape(p.source_url, quote=True)}">{cap}</figure>'
 
 
 def clean_body(content: str, ctx: _Ctx) -> str:
@@ -274,9 +275,20 @@ def clean_body(content: str, ctx: _Ctx) -> str:
                 i = take_caption(i, photo)
         else:  # p, pre, 기타 → 문단. 사진·영상·표가 섞여 있으면 따로 뽑는다.
             media = node.find_all(MEDIA + ["table"])
+            links: dict[int, str | None] = {}
+            for m in media:  # 사진이 링크로 감싸져 있으면(예: 기부 배너) 링크를 기억해 둔다
+                if m.name == "img":
+                    a = m.find_parent("a")
+                    href = (a.get("href") or "").strip() if a else ""
+                    href = _abs(href) if href.startswith("/") else href
+                    links[id(m)] = href if href.lower().startswith(("http://", "https://")) else None
             for m in media:
                 m.extract()
-            text = _tidy(_inline(node, ctx))
+            visible = _norm(node.get_text()).strip()  # 사진을 뺀 뒤에 남은 글자
+            has_img = any(m.name == "img" for m in media)
+            # 사진과 같은 문단 안에 "▲ 설명"이 있으면 그것이 그 사진의 캡션이다 (사진 앞·뒤 순서와 상관없이)
+            caption_here = has_img and visible.startswith(CAPTION_MARK)
+            text = "" if (not visible or caption_here) else _tidy(_inline(node, ctx))
             if media and text:
                 ctx.warn("한 문단에 글과 사진·영상이 섞여 있어 글을 먼저 배치함")
             if text:
@@ -284,7 +296,7 @@ def clean_body(content: str, ctx: _Ctx) -> str:
             last_photo = None
             for m in media:
                 if m.name == "img":
-                    photo = _photo_from(m, ctx)
+                    photo = _photo_from(m, ctx, links.get(id(m)))
                     if photo:
                         parts.append(photo)
                         last_photo = photo
@@ -292,10 +304,16 @@ def clean_body(content: str, ctx: _Ctx) -> str:
                     parts.append(_table(m, ctx))
                 else:
                     parts.append(_embed(m, ctx))
+            if caption_here:
+                if last_photo:
+                    last_photo.caption_ko = _caption_text(node) or None
+                else:  # 사진을 수집하지 못했으면(data: 이미지 등) 캡션은 일반 문단으로 남긴다
+                    parts.append(f"<p>{_tidy(_inline(node, ctx))}</p>")
             if last_photo:
                 if sum(1 for m in media if m.name == "img") > 1:
                     ctx.warn("한 문단에 사진이 여러 장이면 캡션은 마지막 사진에 붙임")
-                i = take_caption(i, last_photo)
+                if not last_photo.caption_ko:  # 같은 문단에 캡션이 없을 때만 다음 문단의 ▲를 캡션으로 본다
+                    i = take_caption(i, last_photo)
 
     return "".join(_render_figure(p) if isinstance(p, Photo) else p for p in parts)
 

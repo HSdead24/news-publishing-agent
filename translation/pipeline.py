@@ -103,7 +103,7 @@ class TranslationPipeline:
         for m in missing_official_names(matches, plain_en):
             if not any(i.term_ko == m.ko for i in items):
                 items.append(ConfirmItem(id=f"c{len(items) + 1}", term_ko=m.ko, reason="model_generated",
-                                         candidates=[m.en]))
+                                         candidates=[m.en], label=LABELS["model_generated"]))
         captions = en_doc.captions()
         photos = [p.model_copy(update={"caption_en": captions.get(p.photo_id) or None}) for p in article.photos]
         return Draft(article_id=article.article_id, title_ko=article.title_ko, title_en=title_en,
@@ -117,7 +117,7 @@ class TranslationPipeline:
 
         def add(term_ko, reason, candidates, tentative=None):
             cid = f"c{len(items) + 1}"
-            items.append(ConfirmItem(id=cid, term_ko=term_ko, reason=reason, candidates=candidates))
+            items.append(ConfirmItem(id=cid, term_ko=term_ko, reason=reason, candidates=candidates, label=LABELS[reason]))
             if tentative:
                 mapping[tentative] = cid
             seen.add(term_ko)
@@ -128,6 +128,8 @@ class TranslationPipeline:
             if _covered_by_glossary(f.term_ko, matches):  # 예: '국어국문학과'는 용어표의 '국어국문학'
                 continue
             if _ANAPHORA.match(f.term_ko):  # '동 대학원'처럼 앞서 말한 것을 가리키는 표현은 이름이 아니다
+                continue
+            if _ROLE_OR_DEGREE.search(f.term_ko):  # 학위·과정·직책
                 continue
             entry = self.glossary.get(f.term_ko)
             if entry and not entry.get("ambiguous"):
@@ -148,6 +150,14 @@ class TranslationPipeline:
 # '경영학부'로 나온다. 이런 이름은 용어표에 있는 것으로 본다.
 _UNIT_SUFFIXES = {"과", "학과", "부", "학부", "전공"}
 _ANAPHORA = re.compile(r"^(동|해당|同)\s")
+# 학위·과정·직책은 기관 이름이 아니다 (예: '석박통합과정', '총동문회장'은 직책이고 확인할 이름은 '총동문회')
+_ROLE_OR_DEGREE = re.compile(r"(과정생|과정|학위|박사|석사|학사|교수|위원장|회장|총장|부총장|처장|팀장|단장|소장|학장|원장)$")
+
+LABELS = {
+    "not_in_glossary": "공식 영문명이 확실하지 않음 — 확인 필요",
+    "ambiguous": "공식 영문명이 둘 이상 — 어느 것을 쓸지 확인 필요",
+    "model_generated": "번역이 공식 영문명과 다름 — 공식 영문명으로 바꿀지 확인 필요",
+}
 
 
 def _covered_by_glossary(term_ko: str, matches: list[Match]) -> bool:

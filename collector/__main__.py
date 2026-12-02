@@ -29,6 +29,7 @@ def main(argv=None) -> int:
     s.add_argument("--board", nargs="*", choices=list(BOARD_NAMES), help="생략하면 전체")
     f = sub.add_parser("fetch", help="기사 한 건의 본문·사진·캡션 수집")
     f.add_argument("article_id")
+    f.add_argument("--force", action="store_true", help="저장된 수집 결과를 버리고 본문을 다시 정제 (사진은 재사용)")
     w = sub.add_parser("watch", help="신규 기사 정기 감시")
     w.add_argument("--once", action="store_true", help="한 번만 확인하고 종료")
     sub.add_parser("check", help="실서버 점검 (읽기 전용, 약 25번 요청)")
@@ -44,7 +45,7 @@ def main(argv=None) -> int:
             from .check import main_check
             return main_check()
         elif args.cmd == "fetch":
-            a = CollectorService().fetch(args.article_id)
+            a = CollectorService().fetch(args.article_id, force=args.force)
             print(f"{a.article_id} {a.title_ko}\n사진 {len(a.photos)}장, 경고 {len(a.warnings)}건\n")
             print(a.body_html)
         else:

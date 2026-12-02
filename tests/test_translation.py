@@ -391,3 +391,67 @@ def test_anaphoric_phrases_are_not_names_to_confirm(env):
     p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "He graduated from Seoul National University and earned a degree at "
                                                           "the same graduate school.", flags=flags), FakeProof(flags=flags))
     assert p.run(art).confirm_items == []
+
+
+def test_prompt_keeps_title_faithful_and_explains_alumni_notation():
+    from translation.prompts import PROOFREAD_SYSTEM, TRANSLATE_SYSTEM
+    for prompt in (TRANSLATE_SYSTEM, PROOFREAD_SYSTEM):
+        assert "translate the Korean `title` field only" in prompt
+        assert "31st MBA cohort" in prompt and "NOT a year" in prompt
+    assert "11. In `changes`" in PROOFREAD_SYSTEM  # 규칙 번호가 겹치지 않는다
+
+
+def test_generic_college_word_is_not_reported_as_a_changed_official_name(env):
+    art = article_html("<p>본교는 대학 발전의 성과와 대학의 미래 비전을 공유했다.</p>")
+    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "The university shared the achievements of its development and its future vision."),
+                         FakeProof(flags=[]))
+    assert p.run(art).confirm_items == []  # '대학'은 Colleges로 번역해야 하는 명칭이 아니다
+
+
+def test_summary_shows_marks_captions_and_confirm_items(env):
+    from translation.summary import format_summary
+
+    art = article_html('<p>본교 신설센터가 문을 열었다.</p><figure data-photo-id="p1"><img src="https://s/a.jpg">'
+                       '<figcaption>개소식</figcaption></figure>')
+    art.photos = [__import__("common.models", fromlist=["Photo"]).Photo(
+        photo_id="p1", source_url="https://s/a.jpg", position=1, caption_ko="개소식", link="https://give.sogang.ac.kr/")]
+    flags = [Flag("신설센터", "New Unit")]
+    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "The New Unit opened." if "신설" in s.html else "Opening ceremony",
+                                             flags=flags), FakeProof(flags=flags))
+    text = format_summary(p.run(art), ["경고 하나"], ["s1: 수정"])
+    for expected in ("[[c1: New Unit]]", "p1: 개소식 → ", "[링크 https://give.sogang.ac.kr/]", "c1 신설센터 (not_in_glossary)",
+                     "[수집 경고 1건]", "[교정·검사 메모 1건]", "[영문 본문 1문단]"):
+        assert expected in text, expected
+
+
+def test_degrees_and_job_titles_are_not_names_to_confirm(env):
+    # '석박통합과정'(학위 과정), '총동문회장'(직책)은 이름이 아니다. '총동문회'(단체)는 확인 대상으로 남는다
+    art = article_html("<p>석박통합과정 학생과 총동문회장, 총동문회가 참석했다.</p>")
+    flags = [Flag("석박통합과정", "integrated master's-doctoral program"), Flag("총동문회장", "President of the Alumni Association"),
+             Flag("총동문회", "Alumni Association")]
+    t = FakeTranslator(fn=lambda s: "An integrated master's-doctoral program student, the President of the Alumni Association "
+                                    "and the Alumni Association attended.", flags=flags)
+    d = make_pipeline(env, t, FakeProof(flags=flags))[0].run(art)
+    assert [i.term_ko for i in d.confirm_items] == ["총동문회"]
+
+
+def test_confirm_items_carry_a_sentence_for_the_reviewer_not_just_a_code(env):
+    art = article_html("<p>본교 신설센터가 문을 열었고 본교 대학원도 참여했다.</p>")
+    flags = [Flag("신설센터", "New Unit")]
+    d = make_pipeline(env, FakeTranslator(fn=lambda s: "The New Unit and the graduate school took part.", flags=flags),
+                      FakeProof(flags=flags))[0].run(art)
+    by = {i.reason: i.label for i in d.confirm_items}
+    assert by["not_in_glossary"] == "공식 영문명이 확실하지 않음 — 확인 필요"
+    assert by["ambiguous"] == "공식 영문명이 둘 이상 — 어느 것을 쓸지 확인 필요"
+    assert all(i.label and "_" not in i.label for i in d.confirm_items)
+
+
+def test_small_numbers_written_as_english_words_are_not_reported_missing():
+    from translation.base import check_segments
+    from translation.segments import Segment
+
+    src = [Segment("s1", "제1저자: 권진용, ISO 3종 통합인증, 2배 향상, 11번째 회")]
+    ok = {"s1": "first author: Kwon; three ISO integrated certifications; twice the improvement; the eleventh edition"}
+    assert check_segments(src, ok) == ([], [])
+    errors, notes = check_segments(src, {"s1": "authors Kwon; ISO certifications; improvement"})
+    assert errors == [] and len(notes) == 4  # 진짜 누락은 계속 잡는다

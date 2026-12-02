@@ -46,6 +46,7 @@ class Photo(BaseModel):
     position: int                   # 본문 내 순서
     caption_ko: str | None = None   # 캡션 없음 = None
     caption_en: str | None = None
+    link: str | None = None         # 사진이 링크로 감싸져 있던 경우(예: 기부 배너)의 주소. 본문 figure의 data-link
 
 
 class CollectedArticle(BaseModel):
@@ -69,8 +70,9 @@ class ConfirmItem(BaseModel):
     """
     id: str                         # "c1", "c2" ... 본문 mark와 연결
     term_ko: str
-    reason: str                     # not_in_glossary | ambiguous | model_generated
+    reason: str                     # not_in_glossary | ambiguous | model_generated (화면 분기용 코드)
     candidates: list[str] = Field(default_factory=list)
+    label: str = ""                 # 담당자에게 그대로 보여 줄 문장. 코드(reason)를 화면에 내지 않는다
 
 
 class Draft(BaseModel):
