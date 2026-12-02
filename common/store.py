@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS articles (
     published_date TEXT NOT NULL,
     title_ko      TEXT NOT NULL,
     status        TEXT NOT NULL DEFAULT 'collected',
+    source        TEXT NOT NULL DEFAULT 'search',  -- 처음 발견한 경로: search(기간 검색) | watch(정기 감시) | fetch(직접 가져오기)
     first_seen_at TEXT NOT NULL,
     updated_at    TEXT NOT NULL
 );
@@ -63,6 +64,9 @@ class Store:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._conn() as c:
             c.executescript(SCHEMA)
+            cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
+            if "source" not in cols:  # 이전 버전 DB 이전(migration)
+                c.execute("ALTER TABLE articles ADD COLUMN source TEXT NOT NULL DEFAULT 'search'")
 
     @contextmanager
     def _conn(self):
@@ -80,15 +84,15 @@ class Store:
 
     # --- 기사 -------------------------------------------------
     def upsert_article(self, article_id: str, url: str, board: str,
-                       published_date: str, title_ko: str) -> bool:
+                       published_date: str, title_ko: str, source: str = "search") -> bool:
         """기사를 저장한다. 처음 보는 기사면 True, 이미 있으면 False(기존 상태·발견 시각 유지)."""
         now = now_kst()
         with self._conn() as c:
             cur = c.execute(
                 "INSERT OR IGNORE INTO articles "
-                "(article_id,url,board,published_date,title_ko,first_seen_at,updated_at) "
-                "VALUES (?,?,?,?,?,?,?)",
-                (article_id, url, board, published_date, title_ko, now, now),
+                "(article_id,url,board,published_date,title_ko,source,first_seen_at,updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (article_id, url, board, published_date, title_ko, source, now, now),
             )
             return cur.rowcount == 1
 
@@ -102,12 +106,32 @@ class Store:
             c.execute("UPDATE articles SET status=?, updated_at=? WHERE article_id=?",
                       (status, now_kst(), article_id))
 
-    def list_articles(self, status: str | None = None) -> list[dict]:
-        sql, args = "SELECT * FROM articles", ()
+    def list_articles(self, status: str | None = None, source: str | None = None,
+                      limit: int | None = None) -> list[dict]:
+        where, args = [], []
         if status:
-            sql, args = sql + " WHERE status=?", (status,)
+            where.append("status=?")
+            args.append(status)
+        if source:
+            where.append("source=?")
+            args.append(source)
+        sql = "SELECT * FROM articles" + (" WHERE " + " AND ".join(where) if where else "")
+        sql += " ORDER BY published_date DESC, article_id DESC" + (f" LIMIT {int(limit)}" if limit else "")
         with self._conn() as c:
-            return [dict(r) for r in c.execute(sql + " ORDER BY published_date DESC, article_id DESC", args)]
+            return [dict(r) for r in c.execute(sql, args)]
+
+    def count_articles(self, status: str, source: str | None = None) -> int:
+        sql, args = "SELECT COUNT(*) FROM articles WHERE status=?", [status]
+        if source:
+            sql, args = sql + " AND source=?", args + [source]
+        with self._conn() as c:
+            return c.execute(sql, args).fetchone()[0]
+
+    def published_on(self, day_kst: str) -> int:
+        """해당 날짜(KST, YYYY-MM-DD)에 게시에 성공한 고유 기사 수."""
+        with self._conn() as c:
+            return c.execute("SELECT COUNT(DISTINCT article_id) FROM publish_log "
+                             "WHERE status='success' AND substr(created_at,1,10)=?", (day_kst,)).fetchone()[0]
 
     # --- 단계별 결과 ------------------------------------------
     def save_stage(self, article_id: str, stage: str, payload: dict | None = None,
@@ -163,6 +187,17 @@ class Store:
         with self._conn() as c:
             row = c.execute("SELECT * FROM publish_log WHERE article_id=? AND version=? "
                             "ORDER BY id DESC LIMIT 1", (article_id, version)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["payload"] = json.loads(d["payload"]) if d["payload"] else None
+        return d
+
+    def latest_publish(self, article_id: str) -> dict | None:
+        """버전과 상관없이 가장 최근 게시 시도."""
+        with self._conn() as c:
+            row = c.execute("SELECT * FROM publish_log WHERE article_id=? ORDER BY id DESC LIMIT 1",
+                            (article_id,)).fetchone()
         if not row:
             return None
         d = dict(row)

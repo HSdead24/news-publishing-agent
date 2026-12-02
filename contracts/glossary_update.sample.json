@@ -1,0 +1,21 @@
+{
+  "_note": "용어표 갱신 접점 예시. POST /glossary/preview(파일 업로드)의 응답. 화면은 이 내용을 보여 주고, 담당자가 확인하면 upload_id로 POST /glossary/apply를 호출한다. 모호 항목(ambiguous)은 확정되지 않은 영문명이므로 번역 때 담당자 확인 대상이 된다.",
+  "upload_id": "0123456789abcdef0123456789abcdef",
+  "filename": "직제기구표_20270301.xlsx",
+  "entries": 259,
+  "added": [
+    {"ko": "AI융합학부", "en": "School of AI Convergence"},
+    {"ko": "미래전략팀", "en": "Office of Future Strategy"}
+  ],
+  "changed": [
+    {"ko": "홍보팀", "old_en": "Public Relations Team", "new_en": "Office of Public Relations"}
+  ],
+  "removed": [
+    {"ko": "구)기획팀", "en": "Planning Team"}
+  ],
+  "ambiguous": [
+    {"ko": "대학원", "en": "Graduate Schools", "alternatives": ["Graduate School"]}
+  ],
+  "unpaired_cells": [],
+  "warnings": []
+}

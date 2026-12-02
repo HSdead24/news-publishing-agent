@@ -29,7 +29,9 @@ class TranslationPipeline:
         self.batch_chars = batch_chars
 
     # --- 실행 -------------------------------------------------
-    def run(self, article: CollectedArticle, force: bool = False) -> Draft:
+    def run(self, article: CollectedArticle, force: bool = False, progress=None) -> Draft:
+        """progress(step)가 있으면 단계가 시작될 때 'translate' / 'proofread' / 'assemble'로 알려 준다."""
+        progress = progress or (lambda step: None)
         aid = article.article_id
         doc = BodyDoc(article.body_html)
         segs = doc.segments
@@ -40,14 +42,17 @@ class TranslationPipeline:
         tr = None if force else self.store.get_stage(aid, "translate")
         redo_proof = force
         if tr is None:
+            progress("translate")
             tr = self._stage(aid, "translate", lambda: self._translate(article.title_ko, segs, hints))
             redo_proof = True  # 번역이 새로 나왔으면 이전 교정 결과는 쓸 수 없다
         final = tr
         if self.proofreader:
             pr = None if redo_proof else self.store.get_stage(aid, "proofread")
             if pr is None:
+                progress("proofread")
                 pr = self._stage(aid, "proofread", lambda: self._proofread(article.title_ko, tr, segs, hints))
             final = pr
+        progress("assemble")
         draft = self._assemble(article, doc, final, matches, ko_text)
         self.store.save_stage(aid, "draft", draft.model_dump(mode="json"))
         row = self.store.get_article(aid)

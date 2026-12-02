@@ -23,6 +23,10 @@ from pathlib import Path
 
 import openpyxl
 
+class GlossaryError(ValueError):
+    """용어표 파일을 읽을 수 없을 때. message는 담당자에게 보여 줄 수 있는 설명이다."""
+
+
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "glossary.json"
 SHEET = "조직도"
@@ -34,9 +38,13 @@ def clean(text) -> str:
 
 
 def parse(xlsx: Path):
-    wb = openpyxl.load_workbook(xlsx, data_only=True)
+    try:
+        wb = openpyxl.load_workbook(xlsx, data_only=True)
+    except Exception as e:  # 엑셀이 아니거나 손상된 파일
+        raise GlossaryError(f"엑셀(.xlsx) 파일을 열 수 없습니다. 직제기구표 파일이 맞는지 확인하세요. ({type(e).__name__})") from e
     if SHEET not in wb.sheetnames:
-        sys.exit(f"'{SHEET}' 시트를 찾을 수 없습니다. 시트: {wb.sheetnames}")
+        raise GlossaryError(f"'{SHEET}' 시트를 찾을 수 없습니다. 직제기구표 파일이 맞는지 확인하세요. "
+                            f"(있는 시트: {', '.join(wb.sheetnames)})")
     ws = wb[SHEET]
 
     found: dict[str, dict] = {}  # ko -> {"variants": {en: [sources]}}
@@ -77,6 +85,17 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def make_data(xlsx: Path, entries: list[dict], source_name: str | None = None) -> dict:
+    return {
+        "meta": {
+            "source_file": source_name or xlsx.name,
+            "source_sha256": sha256(xlsx),
+            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        },
+        "entries": entries,
+    }
+
+
 def diff(old: list[dict], new: list[dict]):
     o = {e["ko"]: e for e in old}
     n = {e["ko"]: e for e in new}
@@ -100,7 +119,10 @@ def main():
             sys.exit("glossary/ 안에 직제기구표_*.xlsx 파일이 없습니다.")
         xlsx = files[-1]  # 파일명 끝의 날짜(YYYYMMDD)가 가장 큰 것
 
-    entries, unpaired = parse(xlsx)
+    try:
+        entries, unpaired = parse(xlsx)
+    except GlossaryError as e:
+        sys.exit(str(e))
     old = []
     if OUT.exists():
         old = json.loads(OUT.read_text(encoding="utf-8")).get("entries", [])
@@ -129,14 +151,7 @@ def main():
     if args.dry_run:
         print("(dry-run: 저장하지 않음)")
         return
-    data = {
-        "meta": {
-            "source_file": xlsx.name,
-            "source_sha256": sha256(xlsx),
-            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        },
-        "entries": entries,
-    }
+    data = make_data(xlsx, entries)
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"저장: {OUT}")
 

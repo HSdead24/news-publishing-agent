@@ -66,7 +66,7 @@ class Watcher:
                     newest_id = a.article_id
                 if a.published_at and a.published_at >= baseline:
                     if self.store.upsert_article(a.article_id, a.url, a.board.value,
-                                                 a.published_date.isoformat(), a.title_ko):
+                                                 a.published_date.isoformat(), a.title_ko, source="watch"):
                         a.first_seen_at = datetime.fromisoformat(now)
                         new.append(a)
             # 이 페이지에 점검 시작 시각보다 오래된 글이 있으면 그 뒤는 이미 본 구간이다

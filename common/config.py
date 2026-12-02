@@ -42,6 +42,11 @@ class Settings:
     # 서강대 서버 호출 방식. 막히면 .env의 HTTP_USER_AGENT로 바꿀 수 있다.
     http_user_agent: str = "SogangNewsAgent/0.1 (university contest project)"
     request_interval: float = 0.5  # 요청 사이 최소 간격(초)
+    # API 서버: live(실제 동작) | sample(번역·게시 없이 contracts/ 샘플을 돌려줌: 화면 개발용)
+    api_mode: str = "live"
+    watch_enabled: bool = True     # API 서버가 신규 기사 정기 감시를 같이 돌릴지
+    api_cors_origins: str = ""     # 쉼표로 구분한 추가 허용 주소. 비우면 localhost와 Electron(file://)만
+    sample_step_seconds: float = 1.0  # 샘플 모드에서 각 단계가 걸리는 것처럼 보이는 시간(초)
 
     @property
     def db_path(self) -> Path:
@@ -73,6 +78,10 @@ def get_settings() -> Settings:
         watch_interval_sec=int(os.getenv("WATCH_INTERVAL_SEC", "600")),
         http_user_agent=os.getenv("HTTP_USER_AGENT") or Settings.http_user_agent,
         request_interval=float(os.getenv("REQUEST_INTERVAL", "0.5")),
+        api_mode=(os.getenv("API_MODE") or "live").strip().lower(),
+        watch_enabled=(os.getenv("WATCH_ENABLED") or "true").strip().lower() in ("1", "true", "yes", "on"),
+        api_cors_origins=os.getenv("API_CORS_ORIGINS", ""),
+        sample_step_seconds=float(os.getenv("SAMPLE_STEP_SECONDS", "1.0")),
     )
 
 

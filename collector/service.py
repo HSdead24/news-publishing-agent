@@ -81,7 +81,7 @@ class CollectorService:
             raise
         if not self.store.get_article(article.article_id):
             self.store.upsert_article(article.article_id, article.url, article.board.value,
-                                      article.published_at.date().isoformat(), article.title_ko)
+                                      article.published_at.date().isoformat(), article.title_ko, source="fetch")
         self.store.save_stage(article.article_id, "detail", article.model_dump(mode="json"))
         row = self.store.get_article(article.article_id)
         if row and row["status"] == ArticleStatus.COLLECTED.value:
