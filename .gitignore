@@ -226,3 +226,17 @@ __marimo__/
 
 # macOS
 .DS_Store
+
+# GY Local File
+/GYdocument
+
+# 실행 중 생성되는 로컬 데이터
+/data/
+/logs/
+
+# WordPress 시험 환경이 자동 생성하는 비밀번호 파일
+wordpress/.env.local
+
+# 용어표 갱신 이력·업로드 원본 (실행 중 생성)
+/glossary/history/
+/glossary/sources/

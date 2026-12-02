@@ -1,0 +1,360 @@
+import json
+import shutil
+import threading
+import time
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from api.jobs import JobManager
+from api.main import create_app
+from api.services import Services
+from collector.client import SogangClient
+from collector.service import CollectorService
+from collector.watcher import Watcher
+from common.config import ConfigError, get_settings
+from common.models import Draft, PublishResult
+from common.store import Store
+from glossary.manager import GlossaryManager
+from glossary.matcher import Glossary
+from publisher.client import WordPressClient
+from publisher.service import Publisher
+from tests.test_collector_service import FakeSite
+from tests.test_publisher import FakeWP, make_article
+from tests.test_translation import FakeProof, FakeTranslator
+from translation.pipeline import TranslationPipeline
+
+ROOT = Path(__file__).resolve().parent.parent
+KST = timezone(timedelta(hours=9))
+
+
+def wait_job(client, job_id, timeout=5):
+    end = time.time() + timeout
+    while time.time() < end:
+        j = client.get(f"/jobs/{job_id}").json()
+        if j["status"] in ("succeeded", "failed"):
+            return j
+        time.sleep(0.02)
+    raise AssertionError("작업이 끝나지 않았습니다")
+
+
+# ═══ 샘플 모드 ═════════════════════════════════════════════════════
+@pytest.fixture
+def sample_client(tmp_path):
+    s = replace(get_settings(), api_mode="sample", watch_enabled=False, data_dir=tmp_path, sample_step_seconds=0)
+    with TestClient(create_app(settings=s)) as c:
+        yield c
+
+
+def test_sample_mode_is_marked_on_every_response(sample_client):
+    for path in ("/health", "/articles/551968", "/stats/today", "/nope"):
+        r = sample_client.get(path, params={"from": "2026-12-01", "to": "2026-12-02"})
+        assert r.headers["x-gy-mode"] == "sample"
+        assert "SAMPLE MODE" in r.headers["x-gy-sample-warning"]
+    h = sample_client.get("/health").json()
+    assert h["mode"] == "sample" and "샘플 모드" in h["warning"]
+    assert "샘플 모드" in sample_client.get("/openapi.json").json()["info"]["description"]
+
+
+def test_invalid_mode_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="API_MODE"):
+        create_app(settings=replace(get_settings(), api_mode="demo", data_dir=tmp_path))
+
+
+def test_sample_article_list_filters_by_date_and_board(sample_client):
+    r = sample_client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-01"}).json()
+    assert r["count"] == 2 and all(a["published_date"] == "2026-12-01" for a in r["articles"])
+    assert {a["status"] for a in r["articles"]} == {"proofread", "published"}
+    r = sample_client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02", "board": "people"}).json()
+    assert r["count"] == 0
+
+
+def test_sample_translate_job_flow_and_draft(sample_client):
+    assert sample_client.get("/articles/551975/draft").status_code == 404  # 아직 초안 없음
+    r = sample_client.post("/articles/551975/translate")
+    assert r.status_code == 202
+    job = wait_job(sample_client, r.json()["job_id"])
+    assert job["status"] == "succeeded" and job["step"] == "done"
+    d = Draft.model_validate(sample_client.get("/articles/551975/draft").json())
+    assert d.article_id == "551975" and d.confirm_items  # 이 기사는 확인 항목이 있는 초안
+    assert sample_client.get("/articles/551975").json()["has_draft"] is True
+    ok = Draft.model_validate(sample_client.get("/articles/551968/draft").json())
+    assert ok.confirm_items == []
+
+
+def test_sample_translate_failure_scenario(sample_client):
+    r = sample_client.post("/articles/551975/translate", headers={"X-Sample-Scenario": "fail"})
+    job = wait_job(sample_client, r.json()["job_id"])
+    assert job["status"] == "failed" and job["error"]["kind"] == "translate_rate_limit"
+    assert "한도" in job["error"]["message"]
+
+
+@pytest.mark.parametrize("scenario,status,stage", [(None, "success", None), ("photo_only_fail", "failed", "create_post"),
+                                                   ("unknown", "unknown", "create_post")])
+def test_sample_publish_scenarios(sample_client, scenario, status, stage):
+    body = json.loads((ROOT / "contracts" / "approved.sample.json").read_text(encoding="utf-8"))
+    body.pop("_note")
+    r = sample_client.post("/articles/551968/publish", json=body, headers={"X-Sample-Scenario": scenario} if scenario else {})
+    assert r.status_code == 200
+    res = PublishResult.model_validate(r.json())
+    assert res.status.value == status and res.failed_stage == stage and res.article_id == "551968"
+    assert sample_client.get("/articles/551968/publish-result").json()["status"] == status
+
+
+def test_sample_misc_endpoints_match_contract_shapes(sample_client):
+    s = sample_client.get("/stats/today").json()
+    assert set(s) == {"date", "new_articles", "review_pending", "needs_confirmation", "confirm_items_total",
+                      "published_today", "publish_failed"}
+    assert sample_client.get("/watch/new").json()["count"] == 2
+    assert set(sample_client.get("/watch/status").json()["boards"]) == {"news", "people", "research"}
+    p = sample_client.post("/glossary/preview", files={"file": ("x.xlsx", b"abc")}).json()
+    assert p["added"] and p["changed"] and p["removed"] and p["ambiguous"]
+    assert sample_client.post("/glossary/apply", json={"upload_id": p["upload_id"]}).json()["applied"] is True
+    assert sample_client.get("/glossary/history").json()["history"]
+
+
+def test_error_format_is_uniform(sample_client):
+    e = sample_client.get("/articles/999999").json()["error"]
+    assert e["kind"] == "not_found" and "기사" in e["message"]
+    e = sample_client.get("/articles", params={"from": "bad", "to": "2026-12-01"})
+    assert e.status_code == 422 and e.json()["error"]["kind"] == "validation" and "from" in e.json()["error"]["message"]
+    body = json.loads((ROOT / "contracts" / "approved.sample.json").read_text(encoding="utf-8"))
+    body.pop("_note")
+    r = sample_client.post("/articles/111/publish", json=body)  # 주소와 본문의 기사 번호가 다름
+    assert r.status_code == 422 and "article_id" in r.json()["error"]["message"]
+    assert sample_client.get("/jobs/nope").json()["error"]["kind"] == "not_found"
+
+
+def test_cors_allows_local_web_app_and_electron_only(sample_client):
+    def pre(origin):
+        return sample_client.options("/health", headers={"Origin": origin, "Access-Control-Request-Method": "GET"})
+
+    assert pre("http://localhost:3000").headers.get("access-control-allow-origin") == "http://localhost:3000"
+    assert pre("null").headers.get("access-control-allow-origin") == "null"  # Electron(file://)
+    assert pre("https://evil.example.com").headers.get("access-control-allow-origin") is None
+
+
+# ═══ 실제(live) 모드: 가짜 외부 서버를 붙여 전체 흐름 검증 ═══════════════
+_GLOSSARY = Glossary()
+
+
+def _with_official_names(seg):
+    """가짜 번역기: 문단에 용어표 단어가 있으면 공식 영문명을 그대로 써 준다(실제 모델이 해야 하는 일)."""
+    from translation.segments import plain_text
+    return f"EN[{seg.id}] " + " ".join(m.en for m in _GLOSSARY.find(plain_text(seg.html)))
+
+
+class Live:
+    def __init__(self, tmp_path):
+        self.tmp = tmp_path
+        self.settings = replace(get_settings(), api_mode="live", watch_enabled=False, data_dir=tmp_path,
+                                request_interval=0)
+        self.site, self.wp = FakeSite(), FakeWP()
+        self.store = Store(tmp_path / "t.db")
+        client = SogangClient(self.settings, transport=httpx.MockTransport(self.site), sleep=lambda s: None)
+        self.now = datetime(2026, 12, 2, 12, 0, tzinfo=KST)
+        gdir = tmp_path / "glossary"
+        gdir.mkdir()
+        shutil.copyfile(ROOT / "glossary" / "glossary.json", gdir / "glossary.json")
+        self.translator, self.proof = FakeTranslator(fn=_with_official_names), FakeProof()
+        self.pipeline_error = None
+        wp_client = WordPressClient("http://wp.test", "u", "p", transport=httpx.MockTransport(self.wp))
+
+        def pipeline_factory(skip):
+            if self.pipeline_error:
+                raise self.pipeline_error
+            return TranslationPipeline(self.translator, None if skip else self.proof, self.store,
+                                       Glossary(gdir / "glossary.json"), self.settings)
+
+        self.svc = Services(
+            settings=self.settings, store=self.store, collector=CollectorService(client, self.store, self.settings),
+            watcher=Watcher(client, self.store, self.settings, clock=lambda: self.now),
+            glossary=GlossaryManager(self.settings, gdir), jobs=JobManager(),
+            pipeline_factory=pipeline_factory,
+            publisher_factory=lambda: Publisher(wp_client, self.store, self.settings))
+
+
+@pytest.fixture
+def live(tmp_path):
+    l = Live(tmp_path)
+    with TestClient(create_app(services=l.svc)) as c:
+        l.client = c
+        yield l
+
+
+def test_live_mode_is_marked_live(live):
+    r = live.client.get("/health")
+    assert r.headers["x-gy-mode"] == "live" and r.json()["mode"] == "live" and r.json()["warning"] is None
+    assert "x-gy-sample-warning" not in r.headers
+    assert r.json()["glossary"]["entries"] == 257
+
+
+def test_live_search_returns_all_boards_with_status(live):
+    live.site.add(551959, "20261201111619", 143, "뉴스 기사")
+    live.site.add(551968, "20261201163226", 610, "피플 기사")
+    r = live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()
+    assert [(a["article_id"], a["board"], a["status"]) for a in r["articles"]] == \
+        [("551968", "people", "collected"), ("551959", "news", "collected")]
+
+
+def test_live_site_failure_is_reported_as_502_with_readable_message(live):
+    live.site.fail_boards = {143, 610, 58}
+    r = live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"})
+    assert r.status_code == 502 and r.json()["error"]["kind"] == "collect_http"
+    r = live.client.get("/articles", params={"from": "2026-12-02", "to": "2026-12-01"})
+    assert r.status_code == 422 and "시작일" in r.json()["error"]["message"]
+    r = live.client.get("/articles", params={"from": "2026-10-01", "to": "2026-12-01"})
+    assert r.status_code == 422 and "31일" in r.json()["error"]["message"]
+
+
+def test_live_translate_then_draft_then_publish_then_stats(live):
+    live.site.add(551959, "20261201111619", 143, "뉴스 기사")
+    live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"})
+    job = wait_job(live.client, live.client.post("/articles/551959/translate").json()["job_id"])
+    assert job["status"] == "succeeded", job
+    d = Draft.model_validate(live.client.get("/articles/551959/draft").json())
+    assert d.title_en == "EN title" and d.body_en.count("<figure") == 2
+    st = live.client.get("/articles/551959").json()
+    assert st["status"] == "proofread" and st["has_draft"] and st["translate_job"]["status"] == "succeeded"
+    assert live.client.get("/stats/today").json()["review_pending"] == 1
+
+    approved = make_article(live.tmp, title="Approved Title")
+    approved.article_id = "551959"
+    body = approved.model_dump(mode="json")
+    r = live.client.post("/articles/551959/publish", json=body)
+    res = PublishResult.model_validate(r.json())
+    assert r.status_code == 200 and res.status.value == "success" and len(live.wp.posts) == 1
+    again = live.client.post("/articles/551959/publish", json=body).json()  # 재시도 = 같은 요청
+    assert again["post_id"] == res.post_id and len(live.wp.posts) == 1
+    s = live.client.get("/stats/today").json()
+    assert s["published_today"] == 1 and s["review_pending"] == 0 and s["publish_failed"] == 0
+    assert live.client.get("/articles/551959/publish-result").json()["post_id"] == res.post_id
+
+
+def test_live_publish_failure_is_200_with_status_and_counts_as_failed(live):
+    live.site.add(551959, "20261201111619", 143)
+    live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"})
+    live.wp.create_mode = "http500"
+    approved = make_article(live.tmp)
+    approved.article_id = "551959"
+    r = live.client.post("/articles/551959/publish", json=approved.model_dump(mode="json"))
+    assert r.status_code == 200 and r.json()["status"] == "failed" and r.json()["failed_stage"] == "create_post"
+    assert live.client.get("/stats/today").json()["publish_failed"] == 1
+
+
+def test_live_translate_without_keys_fails_the_job_with_instructions(live):
+    live.site.add(551959, "20261201111619", 143)
+    live.pipeline_error = ConfigError("필수 설정이 비어 있습니다.\n- ANTHROPIC_API_KEY: Claude API 키입니다.")
+    job = wait_job(live.client, live.client.post("/articles/551959/translate").json()["job_id"])
+    assert job["status"] == "failed" and job["error"]["kind"] == "config" and "ANTHROPIC_API_KEY" in job["error"]["message"]
+
+
+def test_live_watch_flow_and_counters(live):
+    live.site.add(1, "20261201100000", 143)
+    assert live.client.post("/watch/run").json()["news"]["new"] == []  # 최초 실행: 이전 글은 신규 아님
+    live.site.add(2, "20261202130000", 143, "새 글")
+    live.now = datetime(2026, 12, 2, 13, 10, tzinfo=KST)
+    r = live.client.post("/watch/run").json()
+    assert [a["article_id"] for a in r["news"]["new"]] == ["2"]
+    assert [a["article_id"] for a in live.client.get("/watch/new").json()["articles"]] == ["2"]
+    assert live.client.get("/stats/today").json()["new_articles"] == 1
+    assert live.client.get("/watch/status").json()["boards"]["news"]["last_error"] is None
+
+
+def test_live_glossary_endpoints(live):
+    g = live.client.get("/glossary").json()
+    assert g["entries"] == 257 and g["ambiguous"][0]["ko"] == "대학원"
+    xlsx = (ROOT / "glossary" / "직제기구표_20261007.xlsx").read_bytes()
+    p = live.client.post("/glossary/preview", files={"file": ("직제기구표.xlsx", xlsx)}).json()
+    assert p["entries"] == 257 and p["added"] == [] and len(p["upload_id"]) == 32
+    a = live.client.post("/glossary/apply", json={"upload_id": p["upload_id"], "filename": "직제기구표.xlsx"}).json()
+    assert a["applied"] and live.client.get("/glossary/history").json()["history"][0]["history_id"] == a["history_id"]
+    assert live.client.post("/glossary/rollback", json={"history_id": a["history_id"]}).json()["rolled_back"]
+    bad = live.client.post("/glossary/preview", files={"file": ("x.xlsx", b"not excel")})
+    assert bad.status_code == 422 and bad.json()["error"]["kind"] == "glossary"
+    assert live.client.post("/glossary/apply", json={"upload_id": "zz"}).status_code == 422
+
+
+# ═══ 작업 관리 ════════════════════════════════════════════════════
+def test_job_manager_does_not_start_duplicate_running_job():
+    jm = JobManager()
+    gate, started = threading.Event(), []
+
+    def slow(progress):
+        started.append(1)
+        progress("translate", "번역 중")
+        gate.wait(2)
+        return {"ok": True}
+
+    j1, new1 = jm.submit("translate", "1", slow)
+    j2, new2 = jm.submit("translate", "1", slow)
+    assert j1 is j2 and new1 and not new2
+    j3, new3 = jm.submit("translate", "2", slow)  # 다른 기사는 따로
+    assert new3 and j3 is not j1
+    gate.set()
+    for _ in range(100):
+        if j1.status == "succeeded" and j3.status == "succeeded":
+            break
+        time.sleep(0.02)
+    assert j1.status == "succeeded" and j1.result == {"ok": True} and len(started) == 2
+    j4, new4 = jm.submit("translate", "1", lambda p: {})  # 끝난 뒤에는 다시 시작할 수 있다
+    assert new4 and j4 is not j1
+    jm.shutdown()
+
+
+def test_job_manager_records_unexpected_errors_without_leaking_details():
+    jm = JobManager()
+    j, _ = jm.submit("translate", "1", lambda p: 1 / 0)
+    for _ in range(100):
+        if j.status == "failed":
+            break
+        time.sleep(0.02)
+    assert j.error["kind"] == "internal" and "logs/app.log" in j.error["message"] and "division" not in j.error["message"]
+    jm.shutdown()
+
+
+# ═══ 기사 단위 '확인 필요' 표시: 목록에는 기사 수, 기사에 들어가면 항목 수 ═══════════════
+def test_live_confirm_counts_per_article_and_in_totals(live):
+    from translation.base import Flag
+
+    live.site.add(551959, "20261201111619", 143, "뉴스 기사")
+    live.site.add(551958, "20261201103009", 143, "다른 기사")
+    live.translator.flags = [Flag("K-MOOC", "K-MOOC")]  # 551959 본문에 있는 용어 → 확인 항목 1건
+    live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"})
+    before = live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()["articles"]
+    assert {a["article_id"]: a["confirm_count"] for a in before} == {"551959": None, "551958": None}  # 초안이 아직 없다
+
+    wait_job(live.client, live.client.post("/articles/551959/translate").json()["job_id"])
+    items = live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()["articles"]
+    assert {a["article_id"]: a["confirm_count"] for a in items} == {"551959": 1, "551958": None}
+    assert live.client.get("/articles/551959").json()["confirm_count"] == 1
+    draft = live.client.get("/articles/551959/draft").json()
+    assert len(draft["confirm_items"]) == 1
+    assert draft["confirm_items"][0]["label"] == "공식 영문명이 확실하지 않음 — 확인 필요"  # 코드가 아닌 담당자용 문장
+
+    s = live.client.get("/stats/today").json()
+    assert s["needs_confirmation"] == 1 and s["confirm_items_total"] == 1 and s["review_pending"] == 1
+
+
+def test_articles_without_confirm_items_are_not_counted_as_needing_confirmation(live):
+    live.site.add(551959, "20261201111619", 143, "뉴스 기사")
+    live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"})
+    wait_job(live.client, live.client.post("/articles/551959/translate").json()["job_id"])
+    s = live.client.get("/stats/today").json()
+    assert s["review_pending"] == 1 and s["needs_confirmation"] == 0 and s["confirm_items_total"] == 0
+    assert live.client.get("/articles/551959").json()["confirm_count"] == 0
+
+
+def test_sample_mode_list_and_detail_agree_on_confirm_counts(sample_client):
+    def listed(i):
+        r = sample_client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()["articles"]
+        return next(a["confirm_count"] for a in r if a["article_id"] == i)
+
+    assert (listed("551959"), listed("551975"), listed("551958")) == (2, None, 0)
+    assert sample_client.get("/articles/551959").json()["confirm_count"] == 2
+    wait_job(sample_client, sample_client.post("/articles/551975/translate").json()["job_id"])
+    assert listed("551975") == 2 and sample_client.get("/articles/551975").json()["confirm_count"] == 2

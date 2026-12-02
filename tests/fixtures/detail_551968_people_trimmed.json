@@ -1,0 +1,27 @@
+{
+  "_note": "서강 피플(configPkId 610) 상세 응답(2026-12-02 사용자 브라우저에서 복사)의 축약본. 본문 중간 문단 일부는 생략. 본문 첫 부분이 두 줄짜리 제목이고 title 필드와 다르다는 점, png 사진, 맨 끝 사진+캡션 구조를 확인하는 테스트용.",
+  "_request": "GET https://www.sogang.ac.kr/api/api/v1/mainKo/BbsData?pkId=551968",
+  "statusCode": 200,
+  "responseMessage": "GET SUCCESS",
+  "data": {
+    "pkId": 551968,
+    "category": null,
+    "userName": "발전홍보팀",
+    "content": "<p style=\"min-height: 32px; line-height: 200%; text-align: center\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 20px\">법학전문대학원 임지봉 교수,</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 20px\">한국법학교수회 제18대 회장 선출</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><img src=\"/dataview/board/610/f8f7a35d-1eda-419f-992c-773d2a96f9a1.jpg\" style=\"margin: 0 auto\"></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">▲ 법학전문대학원 임지봉 교수</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></strong></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">본교 법학전문대학원 임지봉 교수가 지난 11월 27일 서울 중구 중부등기소에서 열린 ‘사단법인 한국법학교수회 제18대 회장 선거’에서 신임 회장으로 당선됐다. 임기는 2027년 1월 1일부터 2028년 12월 31일까지 2년이다.</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: justify\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">&nbsp;</span></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><img src=\"/dataview/board/610/3731ce10-6ef0-467a-8b29-1b120c6547fd.png\" style=\"margin: 0 auto\"></p><p style=\"min-height: 32px; line-height: 200%; text-align: center\"><strong><span style=\"background-color: transparent;; font-family: NanumGothic; font-size: 18px\">▲ 한국법학교수회 회장 당선 기념사진</span></strong></p>",
+    "isTop": "Y",
+    "secret": "Y",
+    "regDate": "20261201163226",
+    "viewCount": 57,
+    "fileValue1": "https://www.sogang.ac.kr/file-fe-prd/board/610/551968_1.jpg?sg=sp_임지봉_썸네일.jpg",
+    "fileValue2": null,
+    "title": "한국법학교수회 제18대 회장 선출",
+    "configPkId": 610,
+    "previousId": 551966,
+    "previousTitle": "미국교육측정학회(NCME) 2027 연례학술대회 공동 연구 세션 채택",
+    "afterId": null,
+    "afterTitle": null,
+    "del": "N",
+    "description": "법학전문대학원 임지봉 교수",
+    "link": null
+  }
+}

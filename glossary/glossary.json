@@ -1,0 +1,2326 @@
+{
+  "meta": {
+    "source_file": "직제기구표_20261007.xlsx",
+    "source_sha256": "841af2ce222175bd3002726a339157678c12e8422f9417d045c69e9466f6b5e0",
+    "generated_at": "2026-12-02T23:11:12+09:00"
+  },
+  "entries": [
+    {
+      "ko": "AI·SW대학원",
+      "en": "Graduate School of AI·SW",
+      "sources": [
+        "조직도!H56"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI교육혁신단",
+      "en": "Division of AI Education Innovation",
+      "sources": [
+        "조직도!L17"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI기반교육연구혁신센터",
+      "en": "AI Education Research and Innovation Center",
+      "sources": [
+        "조직도!K62"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI기반자유전공학부",
+      "en": "AI-based Interdisciplinary Studies",
+      "sources": [
+        "조직도!E98"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI네이티브교육센터",
+      "en": "Center for AI Native Education",
+      "sources": [
+        "조직도!L19"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI산학프로젝트교육센터",
+      "en": "Center for AI Industry Projects",
+      "sources": [
+        "조직도!L20"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI융합교육원",
+      "en": "Sogang Institute for AI Education",
+      "sources": [
+        "조직도!L11"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI융합교육지원팀",
+      "en": "Office of AI Education Support",
+      "sources": [
+        "조직도!L14"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI전공교육센터",
+      "en": "Center for AI Major Programs",
+      "sources": [
+        "조직도!L18"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI창의융합학부연구소",
+      "en": "Research Center for AI & Creativity",
+      "sources": [
+        "조직도!L22"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI플랫폼혁신단",
+      "en": "Division of AI Platform Innovation",
+      "sources": [
+        "조직도!L27"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AI활용리뷰센터",
+      "en": "Center for AI Use Review",
+      "sources": [
+        "조직도!L21"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "AX연구혁신단",
+      "en": "Division of AI Transformation Research",
+      "sources": [
+        "조직도!L24"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "C1가스리파이너리 연구소",
+      "en": "Center for C1 Gas Refinery",
+      "sources": [
+        "조직도!K100"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "G-LAMP 사업단",
+      "en": "Sogang G-LAMP",
+      "sources": [
+        "조직도!T43"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "HUSS사회구조사업단",
+      "en": "National Program of HUSS-Social Structure",
+      "sources": [
+        "조직도!K55"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "HUSS포용사회사업단",
+      "en": "HUSS Initiative for Inclusive Society",
+      "sources": [
+        "조직도!K64"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "ICT법경제연구소",
+      "en": "Institute of ICT Law & Economy",
+      "sources": [
+        "조직도!K102"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "ICT융합재난안전연구소",
+      "en": "ICT Convergence Research Center for Disaster Safety",
+      "sources": [
+        "조직도!K104"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "IR센터",
+      "en": "Center for IR",
+      "sources": [
+        "조직도!B56"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "K종교학술확산연구소",
+      "en": "Academic Center for K-Religions",
+      "sources": [
+        "조직도!K117"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "SCIENCE기반자유전공학부",
+      "en": "Science-based Interdisciplinary Studies",
+      "sources": [
+        "조직도!E62"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "가상융합전문대학원",
+      "en": "Graduate School of Virtual Convergence",
+      "sources": [
+        "조직도!H45"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "감사실",
+      "en": "Office of Compliance",
+      "sources": [
+        "조직도!Q37"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "검수팀",
+      "en": "Office of Inspection",
+      "sources": [
+        "조직도!T41"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "게페르트국제학부",
+      "en": "Geppert School of International Studies",
+      "sources": [
+        "조직도!E92"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경영교육원",
+      "en": "Center for Business Education",
+      "sources": [
+        "조직도!K68"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경영대학",
+      "en": "Sogang Business School(Undergraduate Program)",
+      "sources": [
+        "조직도!E74"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경영대학행정팀",
+      "en": "Sogang Business School Administration Office",
+      "sources": [
+        "조직도!E76"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경영연구소",
+      "en": "Institute for Business Research",
+      "sources": [
+        "조직도!K85"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경영전문대학원",
+      "en": "Sogang Business School(Graduate Programs)",
+      "sources": [
+        "조직도!H47"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경영지원팀",
+      "en": "Office of Management Support",
+      "sources": [
+        "조직도!T38"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경영학",
+      "en": "Business Administration",
+      "sources": [
+        "조직도!E75"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경제대학",
+      "en": "College of Economics",
+      "sources": [
+        "조직도!E71"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경제대학원",
+      "en": "Graduate School of Economics",
+      "sources": [
+        "조직도!H54"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경제대학행정팀",
+      "en": "College of Economics Administration Office",
+      "sources": [
+        "조직도!E73"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "경제학",
+      "en": "Economics",
+      "sources": [
+        "조직도!E72"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "곤자가국제학사",
+      "en": "Gonzaga Hall",
+      "sources": [
+        "조직도!K50"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "공공정책대학원",
+      "en": "Graduate School of Public Policy",
+      "sources": [
+        "조직도!H52"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "공과대학",
+      "en": "College of Engineering",
+      "sources": [
+        "조직도!E64"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "공과대학행정팀",
+      "en": "College of Engineering Administration Office",
+      "sources": [
+        "조직도!E70"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "공동기기원",
+      "en": "Center for Research Facilities",
+      "sources": [
+        "조직도!T42"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "과학기술국제협력센터",
+      "en": "Center for International Cooperation in Science and Technology",
+      "sources": [
+        "조직도!K103"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "관리처",
+      "en": "Physical Plant Management Affairs",
+      "sources": [
+        "조직도!B65"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "관재팀",
+      "en": "Office of Property Management",
+      "sources": [
+        "조직도!B67"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교목처",
+      "en": "Campus Ministry Affairs",
+      "sources": [
+        "조직도!B39"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교목팀",
+      "en": "Office of Campus Ministry",
+      "sources": [
+        "조직도!B40"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교무처",
+      "en": "Academic Affairs",
+      "sources": [
+        "조직도!B41"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교무팀",
+      "en": "Office of Academic Administration",
+      "sources": [
+        "조직도!B42"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교수학습센터",
+      "en": "Center for Teaching & Learning",
+      "sources": [
+        "조직도!B45"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교양교육연구센터",
+      "en": "Center for General Education Research",
+      "sources": [
+        "조직도!E105"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교육대학원",
+      "en": "Graduate School of Education",
+      "sources": [
+        "조직도!H53"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교육혁신팀",
+      "en": "Office of Education Innovation",
+      "sources": [
+        "조직도!B59"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "교학부총장",
+      "en": "Executive Vice President, Academic Affairs",
+      "sources": [
+        "조직도!B32"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "구매팀",
+      "en": "Office of Purchasing Services",
+      "sources": [
+        "조직도!B63"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국방AI융합센터",
+      "en": "National Defense AI Convergence Center",
+      "sources": [
+        "조직도!K110"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국어국문학",
+      "en": "Korean Language & Literature",
+      "sources": [
+        "조직도!E40"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국제교류팀",
+      "en": "Office of International Affairs",
+      "sources": [
+        "조직도!N38"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국제대학원",
+      "en": "Graduate School of International Studies",
+      "sources": [
+        "조직도!H44"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국제지역문화원",
+      "en": "Sogang International Institute for Regional & Cultural Studies",
+      "sources": [
+        "조직도!K52"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국제지역연구소",
+      "en": "Institute of International and Area Studies",
+      "sources": [
+        "조직도!K87"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국제처",
+      "en": "International Affairs",
+      "sources": [
+        "조직도!N37"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국제학생팀",
+      "en": "Office of International Student Affairs",
+      "sources": [
+        "조직도!N39"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "국제한국학",
+      "en": "Global Korean Studies",
+      "sources": [
+        "조직도!E81"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글로벌AI인재양성센터",
+      "en": "Global AI Leader Education Center",
+      "sources": [
+        "조직도!K120"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글로벌산학연계교육센터",
+      "en": "Global Industry-Cooperative Education Center",
+      "sources": [
+        "조직도!K60"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글로벌융합학부",
+      "en": "Division of Global Interdisciplinary Studies",
+      "sources": [
+        "조직도!E93"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글로벌지역혁신교육센터",
+      "en": "Global Regional Innovation Education Center",
+      "sources": [
+        "조직도!K61"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글로벌창업교육센터",
+      "en": "Center for Global Entrepreneurship Education",
+      "sources": [
+        "조직도!Q42"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글로벌한국학",
+      "en": "Global Korean Studies",
+      "sources": [
+        "조직도!E87"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글로벌한국학부",
+      "en": "Division of Global Korean Studies",
+      "sources": [
+        "조직도!E91"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글로컬사회문화연구소",
+      "en": "Institute of Glocal Culture and Society",
+      "sources": [
+        "조직도!K108"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "글쓰기센터",
+      "en": "Sogang Center for Writing",
+      "sources": [
+        "조직도!E104"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "기계공학",
+      "en": "Mechanical Engineering",
+      "sources": [
+        "조직도!E67"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "기록관",
+      "en": "University Archives",
+      "sources": [
+        "조직도!K43"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "기숙사",
+      "en": "Dormitory",
+      "sources": [
+        "조직도!K48"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "기술경영전문대학원",
+      "en": "Graduate School of MOT(Management of Technology)",
+      "sources": [
+        "조직도!H50"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "기초과학연구소",
+      "en": "Research Institute for Basic Sciences",
+      "sources": [
+        "조직도!K86"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "기타기관",
+      "en": "ETC",
+      "sources": [
+        "조직도!K136"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "기획처",
+      "en": "Budget & Planning Affairs",
+      "sources": [
+        "조직도!B53"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "나노물질연구소",
+      "en": "Center for Nano materials",
+      "sources": [
+        "조직도!K90"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "대외교류처",
+      "en": "Public Affairs",
+      "sources": [
+        "조직도!N40"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "대외부총장",
+      "en": "Executive Vice President, Research&External Affairs",
+      "sources": [
+        "조직도!N30"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "대학",
+      "en": "Colleges",
+      "sources": [
+        "조직도!E37"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "대학본부",
+      "en": "Administration Office",
+      "sources": [
+        "조직도!N35",
+        "조직도!B37"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "대학언론사",
+      "en": "University Media Office",
+      "sources": [
+        "조직도!K53"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "대학원",
+      "en": "Graduate Schools",
+      "sources": [
+        "조직도!H35"
+      ],
+      "ambiguous": true,
+      "alternatives": [
+        "Graduate School"
+      ]
+    },
+    {
+      "ko": "대학원행정팀",
+      "en": "Office of Graduate School",
+      "sources": [
+        "조직도!H39"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "대학원혁신전략팀",
+      "en": "Office of Graduate School Innovation",
+      "sources": [
+        "조직도!H40"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "대학혁신추진단",
+      "en": "University Innovation Center",
+      "sources": [
+        "조직도!B58"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "데이터경제와혁신연구소",
+      "en": "Research Institute for Management of Technology",
+      "sources": [
+        "조직도!K94"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "도서관",
+      "en": "Library",
+      "sources": [
+        "조직도!K37"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "도서관이용지원팀",
+      "en": "Division of Access Services",
+      "sources": [
+        "조직도!K41"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "독일문화",
+      "en": "German Culture",
+      "sources": [
+        "조직도!E47"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "동아연구소",
+      "en": "Institute for East Asian Studies",
+      "sources": [
+        "조직도!K81"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "디지털역사연구소",
+      "en": "Digital History Institute(DHI)",
+      "sources": [
+        "조직도!K97"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "디지털정보처",
+      "en": "Digital Information Affairs",
+      "sources": [
+        "조직도!B69"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "로욜라국제대학",
+      "en": "Loyola International College",
+      "sources": [
+        "조직도!E90"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "로욜라국제대학.국제대학원행정팀",
+      "en": "Loyla International College, Graduate School of International Studies Office",
+      "sources": [
+        "조직도!E94"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "리하르트셰플러연구소",
+      "en": "Richard Schaeffler Institute",
+      "sources": [
+        "조직도!K116"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "메타버스융합연구소",
+      "en": "Metaverse Convergence Research Institute",
+      "sources": [
+        "조직도!K121"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "물리학",
+      "en": "Physics",
+      "sources": [
+        "조직도!E59"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "미국문화",
+      "en": "American Culture",
+      "sources": [
+        "조직도!E45"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "미국연구소",
+      "en": "Sogang Institute for American Studies(SIAS)",
+      "sources": [
+        "조직도!K106"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "미디어&엔터테인먼트",
+      "en": "Media & Entertainment",
+      "sources": [
+        "조직도!E86"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "미디어융합연구소",
+      "en": "Sogang Media Convergence Research Institute",
+      "sources": [
+        "조직도!K80"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "미디어커뮤니케이션대학원",
+      "en": "Graduate School of Media & Communication",
+      "sources": [
+        "조직도!H55"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "미래교육원",
+      "en": "Institute of Continuing Education",
+      "sources": [
+        "조직도!K70"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "미래기술융합기업협업센터",
+      "en": "Future Technology–Industry Cooperation Center",
+      "sources": [
+        "조직도!K59"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "미래융합교육연구소",
+      "en": "Institute for Future Convergence Education",
+      "sources": [
+        "조직도!K133"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "바이오계면연구소",
+      "en": "Institute for Biological Interfaces, Ibi",
+      "sources": [
+        "조직도!K93"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "바이오융합기술연구소",
+      "en": "Institute of Integrated Biotechnology",
+      "sources": [
+        "조직도!K89"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "박물관",
+      "en": "University Museum",
+      "sources": [
+        "조직도!K44"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "반도체공학과",
+      "en": "Semiconductor Engineering",
+      "sources": [
+        "조직도!E69"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "반도체기술연구소",
+      "en": "Semiconductor Technology Institute",
+      "sources": [
+        "조직도!K112"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "발전홍보팀",
+      "en": "Office of Public Affairs",
+      "sources": [
+        "조직도!N41"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "법학연구소",
+      "en": "The Institute for Legal Studies",
+      "sources": [
+        "조직도!K83"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "법학전문대학원",
+      "en": "Law School",
+      "sources": [
+        "조직도!H48"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "법학전문대학원행정팀",
+      "en": "Office of Law School",
+      "sources": [
+        "조직도!H49"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "벨라르미노학사",
+      "en": "Bellarmino Dormitory",
+      "sources": [
+        "조직도!K49"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "부설연구기관",
+      "en": "Research Institutes",
+      "sources": [
+        "조직도!K72"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "부속교육기관",
+      "en": "Educational Institutes",
+      "sources": [
+        "조직도!K66"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "부속기관",
+      "en": "Affiliated Facilities",
+      "sources": [
+        "조직도!K35"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "비서실",
+      "en": "Office of the President",
+      "sources": [
+        "조직도!L5"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "비서팀",
+      "en": "Office of the President",
+      "sources": [
+        "조직도!L8"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "사학",
+      "en": "History",
+      "sources": [
+        "조직도!E41"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "사회과학대학",
+      "en": "College of Social Sciences",
+      "sources": [
+        "조직도!E52"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "사회과학대학행정팀",
+      "en": "College of Social Sciences Administration Office",
+      "sources": [
+        "조직도!E56"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "사회과학연구소",
+      "en": "Institute for Social Science",
+      "sources": [
+        "조직도!K82"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "사회디자인·인문지(知)연구소",
+      "en": "Institute for Social Design and Human Knowledge",
+      "sources": [
+        "조직도!K134"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "사회복지연구소",
+      "en": "Institute of Social Welfare",
+      "sources": [
+        "조직도!K129"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "사회학",
+      "en": "Sociology",
+      "sources": [
+        "조직도!E53"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "산학기획팀",
+      "en": "Office of Project Development and Planning",
+      "sources": [
+        "조직도!Q38"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "산학연협력센터",
+      "en": "University-Industry-Institute Cooperation Center",
+      "sources": [
+        "조직도!Q40"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "산학협력단",
+      "en": "Research & Business Development Foundation",
+      "sources": [
+        "조직도!Q35"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "생명과학",
+      "en": "Life Science",
+      "sources": [
+        "조직도!E61"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "생명문화연구소",
+      "en": "Institute for Life and Culture",
+      "sources": [
+        "조직도!K77"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강가치구현위원회",
+      "en": "Sogang Value Implementation Committee",
+      "sources": [
+        "조직도!C13"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강국제한국학선도센터",
+      "en": "Sogang Global Korea Initiative(SGKI)",
+      "sources": [
+        "조직도!K95"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강글로벌사회공헌원",
+      "en": "Institute for Global Engagement & Sustainability",
+      "sources": [
+        "조직도!C16"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강글로벌학술원",
+      "en": "Sogang Academy of Global Eminence",
+      "sources": [
+        "조직도!C24"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강미래교육혁신연구소",
+      "en": "Sogang Institute for Future Education Innovation",
+      "sources": [
+        "조직도!K126"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강상담심리첨단연구소",
+      "en": "Sogang Center for Advanced Research in Counseling & Psychotherapy)",
+      "sources": [
+        "조직도!K127"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강스타트업지원센터",
+      "en": "Sogang Startup Center",
+      "sources": [
+        "조직도!Q41"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강시스템반도체설계교육센터",
+      "en": "Sogang SoC Design and Education Center",
+      "sources": [
+        "조직도!K130"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강육군력연구소",
+      "en": "Sogang Institute for Army Research",
+      "sources": [
+        "조직도!K98"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강인문콘텐츠랩",
+      "en": "Sogang Lab for Digital Contents",
+      "sources": [
+        "조직도!K128"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강지속가능경영혁신연구소",
+      "en": "Sogang Sustainable Business Innovation Research Institute(SSBIRI)",
+      "sources": [
+        "조직도!K131"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "서강퓨처랩연구소",
+      "en": "Sogang Future Lab",
+      "sources": [
+        "조직도!K107"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "성과활용팀",
+      "en": "Technology Licensing Office(TLO)",
+      "sources": [
+        "조직도!Q39"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "세계무역연구소",
+      "en": "World Trade Institute(WTI)",
+      "sources": [
+        "조직도!K101"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "소프트웨어융합대학",
+      "en": "College of Computing",
+      "sources": [
+        "조직도!E95"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "소프트웨어융합대학행정팀",
+      "en": "College of Computing Office",
+      "sources": [
+        "조직도!E99"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "소프트웨어중심대학사업단",
+      "en": "National Program of Excellence in Software",
+      "sources": [
+        "조직도!K56"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "수리과학및데이터사이언스연구소",
+      "en": "Institute for Mathematical and Data Sciences",
+      "sources": [
+        "조직도!K123"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "수학",
+      "en": "Mathematics",
+      "sources": [
+        "조직도!E58"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "스마일게이트AI센터",
+      "en": "Smilegate AI Center",
+      "sources": [
+        "조직도!K119"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "스마트바이오센서연구소",
+      "en": "Institute of Smart Biosensor",
+      "sources": [
+        "조직도!K122"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "스마트설계생산기술연구소",
+      "en": "Smart Design & Manufacturing Technology Research Institute",
+      "sources": [
+        "조직도!K92"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "스트레스대응생체나노물질기능연구소",
+      "en": "Stress-Responding Bionanomaterial Center",
+      "sources": [
+        "조직도!K124"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "시설팀",
+      "en": "Office of Facilitiy Operation",
+      "sources": [
+        "조직도!B66"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "시스템반도체공학",
+      "en": "System Semiconductor Engineering",
+      "sources": [
+        "조직도!E68"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "신문방송학전공",
+      "en": "Communications",
+      "sources": [
+        "조직도!E85"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "신학대학원",
+      "en": "Graduate School of Theology",
+      "sources": [
+        "조직도!H43"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "신학연구소",
+      "en": "Institute for Theology",
+      "sources": [
+        "조직도!K76"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "심리학",
+      "en": "Psychology",
+      "sources": [
+        "조직도!E55"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "아트&테크놀로지",
+      "en": "Art & Technology",
+      "sources": [
+        "조직도!E82",
+        "조직도!E88"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "안전관리센터",
+      "en": "Safety Management Center",
+      "sources": [
+        "조직도!B68"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "앵커 사업단",
+      "en": "Sogang University ANCHOR Foundation",
+      "sources": [
+        "조직도!K57"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "앵커 사업팀",
+      "en": "Office of ANCHOR Project",
+      "sources": [
+        "조직도!K58"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "양자시공간연구센터",
+      "en": "Center for Quantum SpaceTime",
+      "sources": [
+        "조직도!K88"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "언어정보연구소",
+      "en": "Language and Information Institute",
+      "sources": [
+        "조직도!K79"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "에너지·환경연구소",
+      "en": "Sustainable Energy and Environment Institute",
+      "sources": [
+        "조직도!K109"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "연구수월성향상위원회",
+      "en": "Committee for Research Excellence",
+      "sources": [
+        "조직도!C5"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "연구지원팀",
+      "en": "Office of Research Support",
+      "sources": [
+        "조직도!T40"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "연구진흥팀",
+      "en": "Office of Research Promotion",
+      "sources": [
+        "조직도!T39"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "연구처",
+      "en": "Research Affairs",
+      "sources": [
+        "조직도!T37"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "영미어문",
+      "en": "English Literature & Linguistics",
+      "sources": [
+        "조직도!E44"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "예비군연대본부",
+      "en": "Reserve Army Center",
+      "sources": [
+        "조직도!B64"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "예산팀",
+      "en": "Office of Budget",
+      "sources": [
+        "조직도!B57"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "원격교육지원센터",
+      "en": "Center for Distance Education Support",
+      "sources": [
+        "조직도!B72"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "웹3.0기술연구센터",
+      "en": "Web3.0 Technology Research Center",
+      "sources": [
+        "조직도!K113"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "유럽문화",
+      "en": "European Languages and Cultures",
+      "sources": [
+        "조직도!E46"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "유로메나연구소",
+      "en": "The Sogang Euro-MENA Institute",
+      "sources": [
+        "조직도!K114"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "의료기술연구소",
+      "en": "Medical Solution Institute",
+      "sources": [
+        "조직도!K111"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인공지능학과",
+      "en": "Artificial Intelligence",
+      "sources": [
+        "조직도!E97"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인권성평등센터",
+      "en": "Center for Human Rights and Gender Equality",
+      "sources": [
+        "조직도!K54"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인문과학연구소",
+      "en": "Humanities Research Institute",
+      "sources": [
+        "조직도!K78"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인문대학",
+      "en": "College of Humanities",
+      "sources": [
+        "조직도!E39"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인문대학행정팀",
+      "en": "College of Humanities Administration Office",
+      "sources": [
+        "조직도!E51"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인문학기반자유전공학부",
+      "en": "Humanities-based Interdisciplinary Studies",
+      "sources": [
+        "조직도!E50"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인사총무팀",
+      "en": "Office of HR and General Affairs",
+      "sources": [
+        "조직도!B61"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인성교육센터",
+      "en": "Character Development Center",
+      "sources": [
+        "조직도!E103"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "인재양성센터",
+      "en": "Center for Emerging Scholars Development",
+      "sources": [
+        "조직도!H41"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "일반대학원",
+      "en": "Graduate School",
+      "sources": [
+        "조직도!H37"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "입학처",
+      "en": "Admissions Affairs",
+      "sources": [
+        "조직도!B46"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "입학팀",
+      "en": "Office of Admissions",
+      "sources": [
+        "조직도!B47"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "자연과학대학",
+      "en": "College of Natural Sciences",
+      "sources": [
+        "조직도!E57"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "자연과학대학행정팀",
+      "en": "College of Natural Sciences Administration Office",
+      "sources": [
+        "조직도!E63"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "장애학생지원센터",
+      "en": "Support Center for Students with Disabilities",
+      "sources": [
+        "조직도!B52"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "재무팀",
+      "en": "Office of Financial Affairs",
+      "sources": [
+        "조직도!B62"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "전략기획단",
+      "en": "Division of Strategy & Planning",
+      "sources": [
+        "조직도!B54"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "전략기획팀",
+      "en": "Office of Strategy & Planning",
+      "sources": [
+        "조직도!B55"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "전략산업혁신센터",
+      "en": "Strategic Industry Innovation Center",
+      "sources": [
+        "조직도!K63"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "전문대학원",
+      "en": "Professional Graduate Schools",
+      "sources": [
+        "조직도!H42"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "전문대학원행정팀",
+      "en": "Office of Professional Graduate Schools",
+      "sources": [
+        "조직도!H46"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "전인교육원",
+      "en": "Sogang Institute for whole person Education",
+      "sources": [
+        "조직도!E101"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "전인교육원행정팀",
+      "en": "Office of Sogang Institute for whole person Education",
+      "sources": [
+        "조직도!E106"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "전자공학",
+      "en": "Electronic Engineering",
+      "sources": [
+        "조직도!E65"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "정보개발팀",
+      "en": "Office of IT Development",
+      "sources": [
+        "조직도!B71"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "정보서비스팀",
+      "en": "Division of Information Services",
+      "sources": [
+        "조직도!K39"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "정보전략팀",
+      "en": "Office of IT Strategy",
+      "sources": [
+        "조직도!B70"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "정치외교학",
+      "en": "Political Science",
+      "sources": [
+        "조직도!E54"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "종교연구소",
+      "en": "Institute for Religion",
+      "sources": [
+        "조직도!K75"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "종교학",
+      "en": "Religious Studies",
+      "sources": [
+        "조직도!E43"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "종합봉사실",
+      "en": "One Stop Service Station",
+      "sources": [
+        "조직도!B44"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "중국문화",
+      "en": "Chinese Culture",
+      "sources": [
+        "조직도!E49"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "중국연구소",
+      "en": "Sogang Institute for Chinese Studies(SICS)",
+      "sources": [
+        "조직도!K105"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "지식융합대학",
+      "en": "College of Integrated Knowledge",
+      "sources": [
+        "조직도!E80"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "지식융합대학행정팀",
+      "en": "College of Integrated Knowledge Administration Office",
+      "sources": [
+        "조직도!E83"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "지식융합미디어대학",
+      "en": "College of Media, Arts and Science",
+      "sources": [
+        "조직도!E84"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "지식융합미디어대학행정팀",
+      "en": "College of Media,Arts and Science Administration Office",
+      "sources": [
+        "조직도!E89"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "지식정보개발팀",
+      "en": "Division of Collection Development",
+      "sources": [
+        "조직도!K38"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "지식정보기획팀",
+      "en": "Division of Planning and Administration",
+      "sources": [
+        "조직도!K42"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "지암남덕우경제연구원",
+      "en": "Nam Duck Woo Economic Research Institute(NERI)",
+      "sources": [
+        "조직도!K84"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "진로취업지원팀",
+      "en": "Office of Career Services",
+      "sources": [
+        "조직도!B50"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "차세대무선통신연구소",
+      "en": "Advanced Radio Communication R&D Center",
+      "sources": [
+        "조직도!K96"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "창의지식협력팀",
+      "en": "Division of Knowledge Development & Outreach Services",
+      "sources": [
+        "조직도!K40"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "철학",
+      "en": "Philosophy",
+      "sources": [
+        "조직도!E42"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "철학연구소",
+      "en": "Institute for Philosophical Studies",
+      "sources": [
+        "조직도!K74"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "첨단소재연구소",
+      "en": "Institute of Emergent Materials",
+      "sources": [
+        "조직도!K115"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "체육관",
+      "en": "Gymnasium",
+      "sources": [
+        "조직도!K47"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "총무처",
+      "en": "HR & General Affairs",
+      "sources": [
+        "조직도!B60"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "총장",
+      "en": "President",
+      "sources": [
+        "조직도!F3"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "출판부",
+      "en": "University Press",
+      "sources": [
+        "조직도!K46"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "커뮤니케이션대학",
+      "en": "College of Communication",
+      "sources": [
+        "조직도!E77"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "커뮤니케이션대학행정팀",
+      "en": "College of Communication Administration Office",
+      "sources": [
+        "조직도!E79"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "커뮤니케이션센터",
+      "en": "Communication Center",
+      "sources": [
+        "조직도!K45"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "커뮤니케이션학전공",
+      "en": "Communications",
+      "sources": [
+        "조직도!E78"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "컴퓨터공학",
+      "en": "Computer Science and Engineering",
+      "sources": [
+        "조직도!E96"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "트랜스내셔널인문학연구소",
+      "en": "Critical Global Studies Institute(CGSI)",
+      "sources": [
+        "조직도!K99"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "특수대학원",
+      "en": "Special Graduate Programs",
+      "sources": [
+        "조직도!H51"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "판교캠퍼스사업단",
+      "en": "Office of Sogang Digital Innovation Campus Project Group",
+      "sources": [
+        "조직도!Q44"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "프랑스문화",
+      "en": "French Culture",
+      "sources": [
+        "조직도!E48"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "플랫폼국가연구소",
+      "en": "Platform State Institute",
+      "sources": [
+        "조직도!K132"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "학군단",
+      "en": "Reserve Officers Training Corps(R.O.T.C.)",
+      "sources": [
+        "조직도!K138"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "학사지원팀",
+      "en": "Office of the Registrar",
+      "sources": [
+        "조직도!B43"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "학생문화처",
+      "en": "Student Affairs",
+      "sources": [
+        "조직도!B48"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "학생생활상담연구소",
+      "en": "Student Counseling Center",
+      "sources": [
+        "조직도!K51"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "학생지원팀",
+      "en": "Office of Financial Aid and Student Activities",
+      "sources": [
+        "조직도!B49"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "한국경제빅데이터연구센터",
+      "en": "Research Center for Big Data on Korean Economy",
+      "sources": [
+        "조직도!K125"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "한국어교육원",
+      "en": "Institute for Korean Language",
+      "sources": [
+        "조직도!K69"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "현대정치연구소",
+      "en": "Sogang Institute for Political Studies",
+      "sources": [
+        "조직도!K91"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "현장실습지원센터",
+      "en": "Field Training Support Center",
+      "sources": [
+        "조직도!B51"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "화공생명공학",
+      "en": "Chemical & Biomolecular Engineering",
+      "sources": [
+        "조직도!E66"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "화학",
+      "en": "Chemistry",
+      "sources": [
+        "조직도!E60"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    },
+    {
+      "ko": "희망연구소",
+      "en": "Institute for Hope Research",
+      "sources": [
+        "조직도!K118"
+      ],
+      "ambiguous": false,
+      "alternatives": []
+    }
+  ]
+}

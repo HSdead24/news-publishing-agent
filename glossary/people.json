@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "title": "서강대 주요 인사의 공식 영문 표기",
+    "source_en": "https://www.sogang.ac.kr/en/president-office/greetings",
+    "retrieved_at": "2026-12-03",
+    "note": "서강대 공식 영문 사이트에서 확인된 표기만 담았다. 같은 한글 이름이어도 사람마다 영문 철자가 다르므로(동명이인), 이름 옆에 직함(context)이 있을 때만 적용한다. 새 인사는 영문 사이트에서 표기를 확인한 뒤 이 파일에 추가한다. 교수는 서강대 교수 디렉터리(사번으로 국문·영문이 연결됨)로 확장할 수 있다."
+  },
+  "entries": [
+    {
+      "ko": "심종혁",
+      "en": "Sim Jong-hyeok",
+      "context": "(?<!부)총장",
+      "note": "서강대 공식 영문 사이트의 총장 인사말",
+      "evidence": "영문 총장 인사말 페이지의 서명 'Sim Jong-hyeok, SJ'. 모델은 'Shim Jong-hyuk', 'Sim Jong-hiek' 등으로 실행마다 다르게 표기했음"
+    }
+  ]
+}
