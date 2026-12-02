@@ -88,24 +88,49 @@ class Glossary:
     def find(self, text: str) -> list[Match]:
         """text에서 용어를 모두 찾아 위치순으로 돌려준다."""
         self._load()
-        candidates: list[Match] = []
-        for term in self._terms:
-            if term in GENERIC_TERMS:
-                continue
-            start = text.find(term)
-            while start != -1:
-                end = start + len(term)
-                if _boundary_ok(text, start, end):
-                    e = self._entries[term]
-                    candidates.append(Match(term, e["en"], start, end, bool(e.get("ambiguous")),
-                                            list(e.get("alternatives", [])), list(e.get("sources", []))))
-                start = text.find(term, start + 1)
-        # 긴 것 우선으로 겹치지 않게 고른다
-        accepted: list[Match] = []
-        for m in sorted(candidates, key=lambda m: (-(m.end - m.start), m.start)):
-            if all(m.end <= a.start or m.start >= a.end for a in accepted):
-                accepted.append(m)
-        return sorted(accepted, key=lambda m: m.start)
+        return find_terms(text, self._entries, GENERIC_TERMS)
+
+
+def find_terms(text: str, entries: dict[str, dict], skip=frozenset()) -> list[Match]:
+    """entries({한글명: {en, ambiguous, alternatives, sources}})의 이름을 text에서 모두 찾는다.
+    긴 이름이 우선이고 겹치는 짧은 이름은 버린다. 결과는 위치순."""
+    candidates: list[Match] = []
+    for term in sorted(entries, key=len, reverse=True):
+        if term in skip:
+            continue
+        start = text.find(term)
+        while start != -1:
+            end = start + len(term)
+            if _boundary_ok(text, start, end):
+                e = entries[term]
+                candidates.append(Match(term, e["en"], start, end, bool(e.get("ambiguous")),
+                                        list(e.get("alternatives", [])), list(e.get("sources", []))))
+            start = text.find(term, start + 1)
+    accepted: list[Match] = []
+    for m in sorted(candidates, key=lambda m: (-(m.end - m.start), m.start)):
+        if all(m.end <= a.start or m.start >= a.end for a in accepted):
+            accepted.append(m)
+    return sorted(accepted, key=lambda m: m.start)
+
+
+def merge_matches(official: list[Match], confirmed: list[Match], extra: list[Match] | None = None) -> list[Match]:
+    """직제기구표 결과에 '담당자가 확인한 명칭'과 건물 목록(extra)을 더한다.
+
+    우선순위: 직제기구표(공식 자료) > 담당자가 확인한 명칭 > 건물 목록. 다만 영문명이 둘 이상이라 확정되지 않은
+    항목(예: 대학원)은 담당자가 정한 명칭이 겹치면 담당자가 정한 것을 쓴다. 우선순위가 낮은 쪽의 겹치는 항목은 버린다.
+    """
+    def overlap(a: Match, b: Match) -> bool:
+        return not (a.end <= b.start or a.start >= b.end)
+
+    out = [m for m in official if not (m.ambiguous and any(overlap(m, c) for c in confirmed))]
+    out += [c for c in confirmed if all(not overlap(c, o) for o in out)]
+    out += [b for b in (extra or []) if all(not overlap(b, o) for o in out)]
+    return sorted(out, key=lambda m: m.start)
+
+
+def source_url(m: Match) -> str | None:
+    """이 명칭의 출처가 웹 주소이면(건물 목록) 그 주소."""
+    return next((s for s in m.sources if s.startswith("http")), None)
 
 
 def _boundary_ok(text: str, start: int, end: int) -> bool:
@@ -135,6 +160,10 @@ def hint_lines(matches: list[Match]) -> list[str]:
         if m.ambiguous:
             alts = " / ".join([m.en, *m.alternatives])
             lines.append(f"{m.ko} → (공식 영문명 미확정: {alts}) 서강대 조직을 가리키면 확정하지 말고 flagged_terms에 올릴 것")
+        elif "confirmed" in m.sources:
+            lines.append(f"{m.ko} → {m.en} (담당자가 이전에 확인한 명칭)")
+        elif source_url(m):
+            lines.append(f"{m.ko} → {m.en} (서강대 공식 홈페이지의 캠퍼스 안내)")
         else:
             lines.append(f"{m.ko} → {m.en}")
     return lines

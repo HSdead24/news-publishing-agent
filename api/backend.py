@@ -126,6 +126,18 @@ class LiveBackend:
                 "published_today": st.published_on(today),
                 "publish_failed": st.count_articles("publish_failed")}
 
+    # --- 담당자가 확인한 명칭 -----------------------------------
+    def confirmed_list(self) -> list[dict]:
+        return self.svc.confirmed.list()
+
+    def confirmed_save(self, term_ko: str, en: str, article_id: str | None, note: str | None) -> dict:
+        return self.svc.confirmed.save(term_ko, en, article_id, note)
+
+    def confirmed_delete(self, term_ko: str) -> dict:
+        if not self.svc.confirmed.delete(term_ko):
+            raise NotFound(f"확인된 명칭 목록에 '{term_ko}'가 없습니다.")
+        return {"deleted": True, "term_ko": term_ko.strip()}
+
     # --- 용어표 ------------------------------------------------
     def glossary_current(self) -> dict:
         return self.svc.glossary.current()
@@ -152,6 +164,9 @@ class SampleBackend:
         self.svc = svc
         self._drafts: set[str] = {"551968"}      # 번역을 이미 마친 것으로 보이는 기사
         self._publishes: dict[str, dict] = {}
+        self._confirmed: dict[str, dict] = {
+            "한국법학교수회": {"term_ko": "한국법학교수회", "en": "Korean Association of Law Professors", "article_id": "551968",
+                          "note": None, "confirmed_at": "2026-12-02T10:00:00+09:00", "updated_at": "2026-12-02T10:00:00+09:00"}}
         self._lock = threading.Lock()
 
     def search(self, date_from, date_to, boards):
@@ -229,6 +244,27 @@ class SampleBackend:
 
     def stats(self):
         return sample.stats(datetime.now(KST).date())
+
+    def confirmed_list(self):
+        return list(self._confirmed.values())
+
+    def confirmed_save(self, term_ko, en, article_id, note):
+        term_ko, en = (term_ko or "").strip(), (en or "").strip()
+        if not term_ko or not en:
+            raise ValueError("한글 명칭과 영문명을 모두 입력하세요.")
+        with self._lock:
+            old = self._confirmed.get(term_ko)
+            now = datetime.now(KST).isoformat(timespec="seconds")
+            self._confirmed[term_ko] = {"term_ko": term_ko, "en": en, "article_id": article_id, "note": note,
+                                        "confirmed_at": old["confirmed_at"] if old else now, "updated_at": now}
+        return {"saved": True, "created": old is None, "term_ko": term_ko, "en": en,
+                "previous_en": old["en"] if old and old["en"] != en else None}
+
+    def confirmed_delete(self, term_ko):
+        with self._lock:
+            if self._confirmed.pop((term_ko or "").strip(), None) is None:
+                raise NotFound(f"확인된 명칭 목록에 '{term_ko}'가 없습니다.")
+        return {"deleted": True, "term_ko": term_ko.strip()}
 
     def glossary_current(self):
         return self.svc.glossary.current()  # 현재 용어표는 실제 값을 보여 준다

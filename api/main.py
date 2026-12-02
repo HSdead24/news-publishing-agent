@@ -11,6 +11,7 @@ from fastapi import FastAPI, File, Header, HTTPException, Query, Request, Upload
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from collector.client import CollectError
@@ -43,6 +44,13 @@ DESCRIPTION = """
 **오래 걸리는 작업**: 번역은 수십 초 걸립니다. `POST /articles/{id}/translate`가 작업 번호를 돌려주면
 `GET /jobs/{job_id}`로 `status`가 `succeeded`/`failed`가 될 때까지 1~2초 간격으로 확인하세요.
 """.strip()
+
+class ConfirmedTermIn(BaseModel):
+    term_ko: str
+    en: str
+    article_id: str | None = None
+    note: str | None = None
+
 
 _LOCAL_ORIGINS = r"^(http://(localhost|127\.0\.0\.1)(:\d+)?|null)$"  # 로컬 웹앱과 Electron(file://, Origin: null)
 
@@ -225,5 +233,23 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     def glossary_rollback(body: dict):
         """본문: `{"history_id": "..."}`. 되돌리기 전 상태도 이력에 보관되어 다시 되돌릴 수 있습니다."""
         return backend.glossary_rollback(str(body.get("history_id", "")))
+
+    # --- 담당자가 확인한 명칭 ------------------------------------
+    @app.get("/confirmed-terms", tags=["확인된 명칭"], summary="담당자가 확인해 저장한 명칭 목록")
+    def confirmed_list():
+        """담당자가 영문명을 확인·확정한 명칭(외부 기관 포함)입니다. 다음 기사부터 용어표처럼 그대로 적용되어 다시 묻지 않습니다.
+        직제기구표와 따로 보관되고, 직제기구표를 갱신해도 바뀌지 않습니다."""
+        terms = backend.confirmed_list()
+        return {"count": len(terms), "terms": terms}
+
+    @app.post("/confirmed-terms", tags=["확인된 명칭"], summary="확인한 명칭을 저장 (같은 이름이면 영문명을 바꿈)")
+    def confirmed_save(body: ConfirmedTermIn):
+        """담당자가 확인 항목을 확정할 때 호출하세요(예: 한국법학교수회 → Korean Association of Law Professors).
+        직제기구표에 공식 영문명이 있는 이름은 저장할 수 없습니다(422). 이미 있는 이름이면 새 영문명으로 바뀌고 `previous_en`을 돌려줍니다."""
+        return backend.confirmed_save(body.term_ko, body.en, body.article_id, body.note)
+
+    @app.delete("/confirmed-terms", tags=["확인된 명칭"], summary="저장된 명칭 지우기")
+    def confirmed_delete(term_ko: str = Query(description="지울 한글 명칭")):
+        return backend.confirmed_delete(term_ko)
 
     return app

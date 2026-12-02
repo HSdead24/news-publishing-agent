@@ -12,7 +12,10 @@ from common.config import Settings, get_settings
 from common.logging import get_logger
 from common.models import ArticleStatus, CollectedArticle, ConfirmItem, Draft
 from common.store import KST, Store
-from glossary.matcher import Glossary, Match, hint_lines, missing_official_names, unique_terms
+from glossary.buildings import CampusBuildings
+from glossary.confirmed import ConfirmedTerms
+from glossary.matcher import (Glossary, Match, hint_lines, merge_matches, missing_official_names, source_url,
+                              unique_terms)
 
 from .base import BatchResult, Flag, TranslateError, make_batches
 from .segments import BodyDoc, Segment, mark_in_text, plain_text
@@ -22,11 +25,14 @@ log = get_logger("translation")
 
 class TranslationPipeline:
     def __init__(self, translator, proofreader=None, store: Store | None = None, glossary: Glossary | None = None,
-                 settings: Settings | None = None, batch_chars: int = 5000):
+                 settings: Settings | None = None, batch_chars: int = 5000, confirmed: ConfirmedTerms | None = None,
+                 buildings: CampusBuildings | None = None):
         self.settings = settings or get_settings()
         self.translator, self.proofreader = translator, proofreader
         self.store = store or Store(self.settings.db_path)
         self.glossary = glossary or Glossary()
+        self.confirmed = confirmed or ConfirmedTerms(self.store, self.glossary)  # 담당자가 이전에 확인한 명칭
+        self.buildings = buildings or CampusBuildings()  # 서강대 공식 홈페이지의 건물 영문명
         self.batch_chars = batch_chars
 
     # --- 실행 -------------------------------------------------
@@ -37,7 +43,7 @@ class TranslationPipeline:
         doc = BodyDoc(article.body_html)
         segs = doc.segments
         ko_text = "\n".join([article.title_ko] + [plain_text(s.html) for s in segs])
-        matches = self.glossary.find(ko_text)
+        matches = merge_matches(self.glossary.find(ko_text), self.confirmed.find(ko_text), self.buildings.find(ko_text))
         hints = hint_lines(matches)
 
         tr = None if force else self.store.get_stage(aid, "translate")
@@ -103,7 +109,7 @@ class TranslationPipeline:
         for m in missing_official_names(matches, plain_en):
             if not any(i.term_ko == m.ko for i in items):
                 items.append(ConfirmItem(id=f"c{len(items) + 1}", term_ko=m.ko, reason="model_generated",
-                                         candidates=[m.en], label=LABELS["model_generated"]))
+                                         candidates=[m.en], label=LABELS["model_generated"], source_url=source_url(m)))
         captions = en_doc.captions()
         photos = [p.model_copy(update={"caption_en": captions.get(p.photo_id) or None}) for p in article.photos]
         return Draft(article_id=article.article_id, title_ko=article.title_ko, title_en=title_en,
@@ -127,9 +133,15 @@ class TranslationPipeline:
                 continue
             if _covered_by_glossary(f.term_ko, matches):  # 예: '국어국문학과'는 용어표의 '국어국문학'
                 continue
+            if _is_known_place(f.term_ko, matches):  # 예: '마태오관 9층 리셉션홀'은 공식 건물명 '마태오관'이 있는 장소 표현
+                continue
+            if self.store.get_confirmed(f.term_ko):  # 담당자가 이미 확인한 명칭은 다시 묻지 않는다
+                continue
             if _ANAPHORA.match(f.term_ko):  # '동 대학원'처럼 앞서 말한 것을 가리키는 표현은 이름이 아니다
                 continue
             if _ROLE_OR_DEGREE.search(f.term_ko):  # 학위·과정·직책
+                continue
+            if _GENERIC_PLACE.match(f.term_ko):  # 일반 장소 단어
                 continue
             entry = self.glossary.get(f.term_ko)
             if entry and not entry.get("ambiguous"):
@@ -162,6 +174,22 @@ LABELS = {
 
 def _covered_by_glossary(term_ko: str, matches: list[Match]) -> bool:
     return any(not m.ambiguous and term_ko.startswith(m.ko) and term_ko[len(m.ko):] in _UNIT_SUFFIXES for m in matches)
+
+
+_PLACE_WORDS = ("층", "호", "홀", "강당", "실", "로비", "앞", "광장")
+# '리셉션홀', '강당'처럼 방·장소의 종류를 가리키는 일반 단어는 이름이 아니다
+_GENERIC_PLACE = re.compile(r"^(리셉션홀|리셉션 홀|대강당|강당|회의실|세미나실|로비|홀|광장|운동장|식당|카페|야외무대)$")
+
+
+def _is_known_place(term_ko: str, matches: list[Match]) -> bool:
+    """공식 건물명(출처가 있는 명칭)으로 시작하고 뒤에 층·호·홀 같은 장소 말이 붙은 표현인지."""
+    for m in matches:
+        if source_url(m) and term_ko == m.ko:
+            return True
+        if source_url(m) and term_ko.startswith(m.ko + " ") and len(term_ko) - len(m.ko) <= 16 \
+                and any(w in term_ko[len(m.ko):] for w in _PLACE_WORDS):
+            return True
+    return False
 
 
 def _merge(results: list[BatchResult], model: str) -> dict:

@@ -455,3 +455,10 @@ def test_small_numbers_written_as_english_words_are_not_reported_missing():
     assert check_segments(src, ok) == ([], [])
     errors, notes = check_segments(src, {"s1": "authors Kwon; ISO certifications; improvement"})
     assert errors == [] and len(notes) == 4  # 진짜 누락은 계속 잡는다
+
+
+def test_generic_room_words_are_not_names_to_confirm(env):
+    art = article_html("<p>행사는 리셉션홀과 강당에서 열렸다.</p>")
+    flags = [Flag("리셉션홀", "Reception Hall"), Flag("강당", "auditorium")]
+    t = FakeTranslator(fn=lambda s: "The event was held in the reception hall and the auditorium.", flags=flags)
+    assert make_pipeline(env, t, FakeProof(flags=flags))[0].run(art).confirm_items == []

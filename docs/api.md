@@ -92,7 +92,7 @@ async function translate(id, onProgress) {
 
 **확인 필요 표시는 두 단계로 보여 주길 권합니다**: ① 기사 목록·상단에는 "확인 필요 (N)" = **확인할 항목이 있는 기사 수**(`GET /stats/today`의 `needs_confirmation`), 각 기사 행에는 항목 수(`confirm_count`) ② 기사에 들어가면 항목 하나하나(`confirm_items`)와 본문의 표시. 서버의 개수는 **초안이 만들어질 때의 값**이므로, 담당자가 해결한 항목은 웹앱이 빼고 보여 주세요.
 
-초안의 `confirm_items`는 **담당자가 확인해야 하는 명칭**이고 항목마다 `label`(담당자에게 그대로 보여 줄 문장)이 있습니다. `reason`(`not_in_glossary` 등)은 화면 분기용 코드이니 **화면에 그대로 내지 마세요.** 본문(`body_en`)·제목(`title_en`)에서는 `<mark data-confirm-id="c1">…</mark>`로 표시됩니다. 확정하면 `mark`만 벗기고 목록에서 뺍니다. (`합의사항.md` 2-7, 6-8)
+초안의 `confirm_items`는 **담당자가 확인해야 하는 명칭**이고 항목마다 `label`(담당자에게 그대로 보여 줄 문장)이 있습니다. `reason`(`not_in_glossary` 등)은 화면 분기용 코드이니 **화면에 그대로 내지 마세요.** 공식 영문명의 근거가 있으면(예: 서강대 건물) `source_url`에 출처 주소가 있으니 "출처 보기" 링크로 보여 주세요. 담당자가 확정하면 아래 `POST /confirmed-terms`로 저장해 다음 기사부터 다시 묻지 않게 하세요. 본문(`body_en`)·제목(`title_en`)에서는 `<mark data-confirm-id="c1">…</mark>`로 표시됩니다. 확정하면 `mark`만 벗기고 목록에서 뺍니다. (`합의사항.md` 2-7, 6-8)
 
 ### 게시
 | 요청 | 설명 |
@@ -121,6 +121,17 @@ async function translate(id, onProgress) {
 
 집계의 정의(`합의사항.md` 8-6): `new_articles` = 감시가 발견했고 아직 번역을 시작하지 않은 기사 수 · `review_pending` = 이전 날짜 포함 교정이 끝나 검토를 기다리는 초안 수 · `needs_confirmation` = 그중 **담당자 확인 항목이 있는 기사 수**, `confirm_items_total` = 그 항목의 총 개수 · `published_today` = KST 오늘 게시에 성공한 **고유 기사 수** · `publish_failed` = 현재 게시 실패 상태인 기사 수. 웹앱이 승인 상태까지 포함해 직접 계산하려면 이 값은 참고만 하세요.
 서버를 켜면 `WATCH_ENABLED=true`(기본)일 때 10분마다 자동으로 확인합니다.
+
+### 확인된 명칭 (담당자가 확인한 명칭을 저장해 다음 기사에 재사용)
+| 요청 | 설명 |
+| --- | --- |
+| `GET /confirmed-terms` | 저장된 명칭 목록 `{"count", "terms": [{term_ko, en, article_id, note, confirmed_at, updated_at}]}` |
+| `POST /confirmed-terms` | `{"term_ko": "한국법학교수회", "en": "Korean Association of Law Professors", "article_id": "551968"}` 저장. 같은 이름이면 영문명이 바뀌고 `previous_en`을 돌려줌 |
+| `DELETE /confirmed-terms?term_ko=...` | 저장된 명칭 지우기(없으면 404) |
+
+- **담당자가 확인 항목을 확정할 때 호출**하세요. 저장된 명칭은 다음 번역부터 용어표처럼 모델에 알려 주고, 같은 이름을 다시 확인 항목으로 올리지 않습니다. 번역이 저장된 영문명을 쓰지 않으면 `model_generated` 확인 항목이 됩니다.
+- 직제기구표에 공식 영문명이 있는 이름은 저장할 수 없습니다(422, 메시지에 공식 영문명). 영문명이 둘 이상인 `대학원`은 담당자가 정할 수 있습니다. 직제기구표를 갱신해도 이 목록은 바뀌지 않습니다.
+- 서강대 **건물**(마태오관 등)은 서강대 공식 홈페이지의 캠퍼스 안내에서 짝지은 목록(`glossary/buildings.json`)을 서버가 이미 적용합니다. 우선순위는 직제기구표 > 확인된 명칭 > 건물 목록입니다.
 
 ### 용어표
 | 요청 | 설명 |

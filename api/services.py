@@ -9,7 +9,9 @@ from collector.watcher import Watcher
 from common.config import Settings, get_settings
 from common.logging import get_logger
 from common.store import KST, Store
+from glossary.confirmed import ConfirmedTerms
 from glossary.manager import GlossaryManager
+from glossary.matcher import Glossary
 from publisher.service import Publisher
 from translation.factory import make_proofreader, make_translator
 from translation.pipeline import TranslationPipeline
@@ -32,6 +34,11 @@ class Services:
     publisher_factory: Callable[[], Publisher]
     last_watch: dict = field(default_factory=dict)
     watch_lock: threading.Lock = field(default_factory=threading.Lock)
+    confirmed: ConfirmedTerms | None = None  # 담당자가 확인한 명칭 (없으면 같은 저장소·용어표로 만든다)
+
+    def __post_init__(self):
+        if self.confirmed is None:
+            self.confirmed = ConfirmedTerms(self.store, Glossary(self.glossary.path))
 
     @classmethod
     def build(cls, settings: Settings | None = None) -> "Services":

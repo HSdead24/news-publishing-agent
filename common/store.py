@@ -51,6 +51,14 @@ CREATE TABLE IF NOT EXISTS publish_log (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_publish_article ON publish_log (article_id, version);
+CREATE TABLE IF NOT EXISTS confirmed_terms (
+    term_ko      TEXT PRIMARY KEY,     -- 담당자가 영문명을 확인한 명칭 (직제기구표와 별개)
+    en           TEXT NOT NULL,
+    article_id   TEXT,                 -- 확인한 기사
+    note         TEXT,
+    confirmed_at TEXT NOT NULL,
+    updated_at   TEXT NOT NULL
+);
 """
 
 
@@ -204,6 +212,33 @@ class Store:
         d = dict(row)
         d["payload"] = json.loads(d["payload"]) if d["payload"] else None
         return d
+
+    # --- 담당자가 확인한 명칭 ------------------------------------
+    def upsert_confirmed(self, term_ko: str, en: str, article_id: str | None = None, note: str | None = None) -> dict:
+        now = now_kst()
+        with self._conn() as c:
+            row = c.execute("SELECT en FROM confirmed_terms WHERE term_ko=?", (term_ko,)).fetchone()
+            if row:
+                c.execute("UPDATE confirmed_terms SET en=?, article_id=COALESCE(?, article_id), note=COALESCE(?, note), "
+                          "updated_at=? WHERE term_ko=?", (en, article_id, note, now, term_ko))
+            else:
+                c.execute("INSERT INTO confirmed_terms (term_ko,en,article_id,note,confirmed_at,updated_at) VALUES (?,?,?,?,?,?)",
+                          (term_ko, en, article_id, note, now, now))
+        return {"saved": True, "created": row is None, "term_ko": term_ko, "en": en,
+                "previous_en": row["en"] if row and row["en"] != en else None}
+
+    def get_confirmed(self, term_ko: str) -> dict | None:
+        with self._conn() as c:
+            row = c.execute("SELECT * FROM confirmed_terms WHERE term_ko=?", (term_ko,)).fetchone()
+        return dict(row) if row else None
+
+    def list_confirmed(self) -> list[dict]:
+        with self._conn() as c:
+            return [dict(r) for r in c.execute("SELECT * FROM confirmed_terms ORDER BY updated_at DESC, term_ko")]
+
+    def delete_confirmed(self, term_ko: str) -> bool:
+        with self._conn() as c:
+            return c.execute("DELETE FROM confirmed_terms WHERE term_ko=?", (term_ko,)).rowcount > 0
 
     def latest_success_version(self, article_id: str) -> int | None:
         """게시에 성공한 가장 높은 승인본 버전."""
