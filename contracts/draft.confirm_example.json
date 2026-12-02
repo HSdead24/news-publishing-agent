@@ -1,0 +1,34 @@
+{
+  "_note": "담당자 확인이 필요한 명칭의 표시 방식 설명용 가상 예시(실제 기사 아님). 본문 영문에 임시 번역을 <mark data-confirm-id>로 감싸 넣고 confirm_items와 id로 연결한다. 담당자가 확정하면 mark만 벗기고 항목을 목록에서 뺀다. 확인 대상 범위는 직제기구표 기관으로 한정(합의사항 2-14, LSJ와 상의 필요). 사진 캡션 없음은 figcaption 생략으로, 값 없음은 null로 표현.",
+  "article_id": "000000",
+  "title_ko": "OO센터, 업무협약 체결",
+  "title_en": "<mark data-confirm-id=\"c1\">OO Center</mark> Signs Memorandum of Understanding",
+  "body_ko": "<p>본교 OO센터는 대학원과 업무협약을 체결했다.</p><figure data-photo-id=\"p1\"><img src=\"https://www.sogang.ac.kr/dataview/board/143/example.jpg\"></figure>",
+  "body_en": "<p><mark data-confirm-id=\"c1\">OO Center</mark> signed a memorandum of understanding with the <mark data-confirm-id=\"c2\">Graduate School</mark>.</p><figure data-photo-id=\"p1\"><img src=\"https://www.sogang.ac.kr/dataview/board/143/example.jpg\"></figure>",
+  "photos": [
+    {
+      "photo_id": "p1",
+      "source_url": "https://www.sogang.ac.kr/dataview/board/143/example.jpg",
+      "local_path": null,
+      "position": 1,
+      "caption_ko": null,
+      "caption_en": null
+    }
+  ],
+  "confirm_items": [
+    {
+      "id": "c1",
+      "term_ko": "OO센터",
+      "reason": "not_in_glossary",
+      "candidates": []
+    },
+    {
+      "id": "c2",
+      "term_ko": "대학원",
+      "reason": "ambiguous",
+      "candidates": ["Graduate School", "Graduate Schools"]
+    }
+  ],
+  "glossary_source": "직제기구표_20261007.xlsx",
+  "updated_at": "2026-12-03T10:00:00+09:00"
+}

@@ -1,0 +1,25 @@
+{
+  "_note": "승인본 → WordPress 접점 예시. draft.sample.json을 담당자가 검토·승인한 결과(버전 1). 최종 캡션은 body의 figcaption이 기준이며 photos[]는 파일 정보를 위해 둔다. 재시도 식별자는 (article_id, version). 확인 표시(mark)는 모두 해소된 상태여야 승인 가능.",
+  "article_id": "551968",
+  "version": 1,
+  "title": "Professor Ji-bong Lim Elected 18th President of the Korean Association of Law Professors",
+  "body": "<p><strong>Professor Ji-bong Lim of the Law School,</strong></p><p><strong>Elected 18th President of the Korean Association of Law Professors</strong></p><figure data-photo-id=\"p1\"><img src=\"https://www.sogang.ac.kr/dataview/board/610/f8f7a35d-1eda-419f-992c-773d2a96f9a1.jpg\"><figcaption>Professor Ji-bong Lim of the Law School</figcaption></figure><p>Professor Ji-bong Lim of the Law School at Sogang University was elected as the new president in the 18th presidential election of the Korean Association of Law Professors, held on November 27 at the Jungbu Registry Office in Jung-gu, Seoul. His term runs for two years, from January 1, 2027 to December 31, 2028.</p><figure data-photo-id=\"p2\"><img src=\"https://www.sogang.ac.kr/dataview/board/610/3731ce10-6ef0-467a-8b29-1b120c6547fd.png\"><figcaption>Commemorative photo of the election as president of the Korean Association of Law Professors</figcaption></figure>",
+  "photos": [
+    {
+      "photo_id": "p1",
+      "source_url": "https://www.sogang.ac.kr/dataview/board/610/f8f7a35d-1eda-419f-992c-773d2a96f9a1.jpg",
+      "local_path": "data/images/551968/p1.jpg",
+      "position": 1,
+      "caption_ko": "법학전문대학원 임지봉 교수",
+      "caption_en": "Professor Ji-bong Lim of the Law School"
+    },
+    {
+      "photo_id": "p2",
+      "source_url": "https://www.sogang.ac.kr/dataview/board/610/3731ce10-6ef0-467a-8b29-1b120c6547fd.png",
+      "local_path": "data/images/551968/p2.png",
+      "position": 2,
+      "caption_ko": "한국법학교수회 회장 당선 기념사진",
+      "caption_en": "Commemorative photo of the election as president of the Korean Association of Law Professors"
+    }
+  ]
+}

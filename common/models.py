@@ -48,7 +48,12 @@ class Photo(BaseModel):
 
 
 class ConfirmItem(BaseModel):
-    """담당자 확인이 필요한 명칭. AI가 임의로 확정하지 않는다."""
+    """담당자 확인이 필요한 명칭. AI가 임의로 확정하지 않는다.
+
+    본문 영문에는 임시 번역을 <mark data-confirm-id="c1">…</mark>로 감싸 넣고, id로 이 항목과 연결한다.
+    담당자가 확정하면 <mark>만 벗겨낸다.
+    """
+    id: str                         # "c1", "c2" ... 본문 mark와 연결
     term_ko: str
     reason: str                     # not_in_glossary | ambiguous | model_generated
     candidates: list[str] = Field(default_factory=list)

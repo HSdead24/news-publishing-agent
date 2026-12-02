@@ -1,0 +1,11 @@
+{
+  "_note": "사진만 업로드되고 글 생성이 실패한 응답 예시. media_ids를 돌려주므로 재시도 때 사진을 다시 올리지 않는다.",
+  "article_id": "551959",
+  "version": 1,
+  "status": "failed",
+  "post_id": null,
+  "post_url": null,
+  "media_ids": [41, 42, 43],
+  "failed_stage": "create_post",
+  "error": "WordPress가 글 생성 요청을 거부했습니다. (HTTP 500)"
+}
