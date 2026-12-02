@@ -62,15 +62,17 @@ class LiveBackend:
                 "translate_job": job.public() if job else None,
                 "last_publish": latest["payload"] if latest else None}
 
-    def start_translate(self, article_id: str, force: bool, skip_proofread: bool, scenario: str | None) -> tuple[Job, bool]:
+    def start_translate(self, article_id: str, force: bool, skip_proofread: bool, scenario: str | None,
+                        redo_proofread: bool = False) -> tuple[Job, bool]:
         svc = self.svc
 
         def run(progress):
             progress("collect", TRANSLATE_LABELS["collect"])
             article = svc.collector.fetch(article_id, force=force)
             pipeline = svc.pipeline_factory(skip_proofread)
-            draft = pipeline.run(article, force=force, progress=lambda st: progress(st, TRANSLATE_LABELS[st]))
-            return {"confirm_items": len(draft.confirm_items)}
+            draft = pipeline.run(article, force=force, progress=lambda st: progress(st, TRANSLATE_LABELS[st]),
+                                 redo_proofread=redo_proofread)
+            return {"confirm_items": len(draft.confirm_items), "proofread": draft.proofread}
 
         return svc.jobs.submit("translate", article_id, run)
 
@@ -191,7 +193,7 @@ class SampleBackend:
                 "translate_job": job.public() if job else None,
                 "last_publish": self._publishes.get(article_id)}
 
-    def start_translate(self, article_id, force, skip_proofread, scenario):
+    def start_translate(self, article_id, force, skip_proofread, scenario, redo_proofread=False):
         step = self.svc.settings.sample_step_seconds
 
         def run(progress):

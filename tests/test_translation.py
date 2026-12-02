@@ -464,3 +464,24 @@ def test_generic_room_words_are_not_names_to_confirm(env):
     flags = [Flag("리셉션홀", "Reception Hall"), Flag("강당", "auditorium")]
     t = FakeTranslator(fn=lambda s: "The event was held in the reception hall and the auditorium.", flags=flags)
     assert make_pipeline(env, t, FakeProof(flags=flags))[0].run(art).confirm_items == []
+
+
+def test_korean_returned_instead_of_english_is_rejected_and_retried():
+    """교정 모델이 국문 원문을 그대로 돌려준 실제 사례(551810)를 막는다."""
+    from translation.base import looks_untranslated
+    assert looks_untranslated("‘96학번 입학 30주년 기념 홈커밍데이’ 행사 개최")
+    assert not looks_untranslated("Kim Ji-hyun (김지현), Chair of the Department")  # 괄호 병기는 통과
+    assert not looks_untranslated("The 2026 Sogang Humanities Night")
+
+    answers = iter([
+        {"title": "한국어 제목", "segments": [{"id": "s1", "text": "한국어 문단이 그대로 남았습니다."}], "flagged_terms": [], "changes": []},
+        {"title": "English title", "segments": [{"id": "s1", "text": "An English paragraph."}], "flagged_terms": [], "changes": []},
+    ])
+
+    class B:
+        model, label = "m", "X"
+        def json(self, system, messages, schema, name):
+            return next(answers)
+    segs = [Segment("s1", "p", "한국어 문단이 있다.")] if False else SEGS[:1]
+    res = Proofreader(B()).proofread("제목", "Title", [(segs[0], "An English paragraph.")], [], [])
+    assert res.title == "English title" and res.segments["s1"] == "An English paragraph."

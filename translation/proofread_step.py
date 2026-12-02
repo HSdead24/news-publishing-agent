@@ -7,7 +7,7 @@ import json
 
 from common.logging import get_logger
 
-from .base import BatchResult, TranslateError, check_segments, parse_flags
+from .base import BatchResult, TranslateError, check_segments, looks_untranslated, parse_flags
 from .prompts import PROOFREAD_SCHEMA, PROOFREAD_SYSTEM, correction_message, proofread_prompt
 from .segments import Segment
 
@@ -33,6 +33,8 @@ class Proofreader:
             errors, notes = check_segments(segments, out)
             if not (data.get("title") or "").strip() and title_en.strip():
                 errors.append("title이 비어 있습니다.")
+            elif looks_untranslated(data.get("title") or ""):
+                errors.append("title이 영어로 번역되지 않고 한국어가 그대로 남아 있습니다.")
             if not errors:
                 changes = [f"{c['id']}: {c['note']}" for c in data.get("changes", []) if c.get("id") and c.get("note")]
                 return BatchResult(title=data["title"].strip(), segments=out,

@@ -6,7 +6,7 @@
 """
 from common.logging import get_logger
 
-from .base import BatchResult, TranslateError, check_segments, parse_flags
+from .base import BatchResult, TranslateError, check_segments, looks_untranslated, parse_flags
 from .prompts import TRANSLATE_SCHEMA, TRANSLATE_SYSTEM, correction_message, translate_prompt
 from .segments import Segment
 
@@ -30,6 +30,8 @@ class Translator:
             errors, notes = check_segments(segments, out)
             if not (data.get("title") or "").strip() and title_ko.strip():
                 errors.append("title이 비어 있습니다.")
+            elif looks_untranslated(data.get("title") or ""):
+                errors.append("title이 영어로 번역되지 않고 한국어가 그대로 남아 있습니다.")
             if not errors:
                 return BatchResult(title=data["title"].strip(), segments=out,
                                    flagged=parse_flags(data.get("flagged_terms")), notes=notes)

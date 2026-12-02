@@ -148,11 +148,12 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     @app.post("/articles/{article_id}/translate", tags=["번역"], status_code=202,
               summary="번역 시작 (수집 → 번역 → 교정)")
     def translate(article_id: str, force: bool = Query(False, description="저장된 번역·교정 결과를 쓰지 않고 처음부터 다시"),
-                  skip_proofread: bool = Query(False, description="ChatGPT 교정을 건너뜀 (OpenAI 키 없이 시험할 때)"),
+                  skip_proofread: bool = Query(False, description="교정을 건너뜀 (교정용 키 없이 시험할 때)"),
+                  redo_proofread: bool = Query(False, description="1차 번역은 그대로 두고 교정만 다시 (초안의 '교정 다시' 버튼)"),
                   x_sample_scenario: str | None = Header(None, description="샘플 모드 전용: fail")):
         """바로 작업 번호를 돌려줍니다. 진행 상태는 `GET /jobs/{job_id}`. 같은 기사의 번역이 이미 진행 중이면
         새로 시작하지 않고 그 작업을 돌려줍니다(`already_running: true`)."""
-        job, started = backend.start_translate(article_id, force, skip_proofread, x_sample_scenario)
+        job, started = backend.start_translate(article_id, force, skip_proofread, x_sample_scenario, redo_proofread)
         return {**job.public(), "already_running": not started}
 
     @app.get("/jobs/{job_id}", tags=["번역"], summary="작업 진행 상태")
@@ -167,7 +168,8 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     @app.get("/articles/{article_id}/draft", tags=["번역"], response_model=Draft, summary="교정된 영문 초안")
     def get_draft(article_id: str):
         """담당자 검토용 초안입니다. `confirm_items`는 담당자가 확인해야 하는 명칭이고, 본문에서는
-        `<mark data-confirm-id="c1">…</mark>`로 표시됩니다."""
+        `<mark data-confirm-id="c1">…</mark>`로 표시됩니다. `proofread`가 `failed`이면 교정 단계가 실패해 1차 번역만
+        반영된 것이니 `notices`의 안내를 눈에 띄게 보여 주고 "교정 다시" 버튼(`POST /articles/{id}/translate?redo_proofread=true`)을 두세요."""
         return backend.draft(article_id)
 
     # --- 게시 --------------------------------------------------

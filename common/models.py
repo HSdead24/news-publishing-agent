@@ -85,6 +85,8 @@ class Draft(BaseModel):
     photos: list[Photo] = Field(default_factory=list)
     confirm_items: list[ConfirmItem] = Field(default_factory=list)
     glossary_source: str | None = None  # 번역에 쓴 용어표 파일명
+    proofread: str | None = None        # done(교정 반영) | failed(교정 실패, 1차 번역만 반영) | skipped(교정 안 함)
+    notices: list[str] = Field(default_factory=list)  # 담당자에게 보일 안내(교정 실패 등). 있으면 화면에 눈에 띄게
     updated_at: datetime | None = None
 
 

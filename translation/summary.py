@@ -28,6 +28,8 @@ def format_summary(draft: Draft, warnings: list[str] | None = None, notes: list[
              f"제목(국문): {draft.title_ko}",
              f"제목(영문): {re.sub(r'<[^>]+>', '', draft.title_en or '')}"
              + ("  ← 확인 표시 있음" if draft.title_en and "<mark" in draft.title_en else "")]
+    for n in draft.notices:
+        lines.append(f"⚠ {n}")
     warnings = warnings or []
     lines.append(f"\n[수집 경고 {len(warnings)}건]" + ("" if not warnings else "\n  " + "\n  ".join(warnings)))
 

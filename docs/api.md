@@ -122,6 +122,12 @@ async function translate(id, onProgress) {
 집계의 정의(`합의사항.md` 8-6): `new_articles` = 감시가 발견했고 아직 번역을 시작하지 않은 기사 수 · `review_pending` = 이전 날짜 포함 교정이 끝나 검토를 기다리는 초안 수 · `needs_confirmation` = 그중 **담당자 확인 항목이 있는 기사 수**, `confirm_items_total` = 그 항목의 총 개수 · `published_today` = KST 오늘 게시에 성공한 **고유 기사 수** · `publish_failed` = 현재 게시 실패 상태인 기사 수. 웹앱이 승인 상태까지 포함해 직접 계산하려면 이 값은 참고만 하세요.
 서버를 켜면 `WATCH_ENABLED=true`(기본)일 때 10분마다 자동으로 확인합니다.
 
+### 교정 실패와 "교정 다시"
+- 초안(`GET /articles/{id}/draft`)에 `proofread`(`done` | `failed` | `skipped`)와 `notices`(담당자 안내 문구 목록)가 있습니다.
+- 교정 단계가 3번 시도해도 검사를 통과하지 못하면 **1차 번역으로 초안을 만들고** `proofread: "failed"`, `notices`에 안내를 담습니다. 이때는 안내를 눈에 띄게 보여 주고 "교정 다시" 버튼을 두세요.
+- "교정 다시" = `POST /articles/{id}/translate?redo_proofread=true`: 1차 번역은 그대로 두고 교정만 다시 합니다(비용·시간 절약). 처음부터 다시는 `?force=true`.
+- 키·한도·네트워크 문제는 대체하지 않고 작업 실패(`error`)로 알립니다. 설정을 고쳐야 하기 때문입니다.
+
 ### 확인된 명칭 (담당자가 확인한 명칭을 저장해 다음 기사에 재사용)
 | 요청 | 설명 |
 | --- | --- |

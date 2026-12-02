@@ -38,7 +38,7 @@ class TranslationPipeline:
         self.batch_chars = batch_chars
 
     # --- 실행 -------------------------------------------------
-    def run(self, article: CollectedArticle, force: bool = False, progress=None) -> Draft:
+    def run(self, article: CollectedArticle, force: bool = False, progress=None, redo_proofread: bool = False) -> Draft:
         """progress(step)가 있으면 단계가 시작될 때 'translate' / 'proofread' / 'assemble'로 알려 준다."""
         progress = progress or (lambda step: None)
         aid = article.article_id
@@ -50,25 +50,36 @@ class TranslationPipeline:
         hints = hint_lines(matches)
 
         tr = None if force else self.store.get_stage(aid, "translate")
-        redo_proof = force
+        redo_proof = force or redo_proofread  # redo_proofread: 1차 번역은 두고 교정만 다시
         if tr is None:
             progress("translate")
             tr = self._stage(aid, "translate", lambda: self._translate(article.title_ko, segs, hints))
             redo_proof = True  # 번역이 새로 나왔으면 이전 교정 결과는 쓸 수 없다
-        final = tr
+        final, proof_state, notices = tr, "skipped", []
         if self.proofreader:
             pr = None if redo_proof else self.store.get_stage(aid, "proofread")
             if pr is None:
                 progress("proofread")
-                pr = self._stage(aid, "proofread", lambda: self._proofread(article.title_ko, tr, segs, hints))
-            final = pr
+                try:
+                    pr = self._stage(aid, "proofread", lambda: self._proofread(article.title_ko, tr, segs, hints))
+                except TranslateError as e:
+                    if e.kind != "bad_output":
+                        raise  # 키·한도·네트워크 문제는 설정을 고쳐야 하므로 그대로 알린다
+                    pr = None  # 교정 결과가 검사를 통과하지 못함 → 1차 번역으로 초안을 만들고 알린다
+                    notices.append("교정 단계가 실패해 1차 번역만 반영되었습니다. 꼼꼼히 확인하시거나 '교정 다시'를 눌러 주세요. "
+                                   f"(원인: {e})")
+            if pr is not None:
+                final, proof_state = pr, "done"
+            else:
+                proof_state = "failed"
         progress("assemble")
         draft = self._assemble(article, doc, final, matches, ko_text)
+        draft = draft.model_copy(update={"proofread": proof_state, "notices": notices})
         self.store.save_stage(aid, "draft", draft.model_dump(mode="json"))
         row = self.store.get_article(aid)
         if row and row["status"] in (ArticleStatus.COLLECTED.value, ArticleStatus.DETAIL_FETCHED.value,
                                      ArticleStatus.TRANSLATED.value):
-            self.store.set_status(aid, ArticleStatus.PROOFREAD.value if self.proofreader
+            self.store.set_status(aid, ArticleStatus.PROOFREAD.value if proof_state == "done"
                                   else ArticleStatus.TRANSLATED.value)
         return draft
 
