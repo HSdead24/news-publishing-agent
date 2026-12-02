@@ -21,6 +21,7 @@ log = get_logger("glossary")
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _HIST = re.compile(r"^\d{8}-\d{6}(-\d+)?$")
 MIN_ENTRIES = 20  # 이보다 적으면 직제기구표가 아니라고 본다
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 직제기구표는 수십 KB다. 너무 큰 파일은 잘못 올린 것이다
 
 
 class GlossaryManager:
@@ -36,7 +37,12 @@ class GlossaryManager:
     def _read(self) -> dict:
         if not self.path.exists():
             return {"meta": {}, "entries": []}
-        return json.loads(self.path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data["meta"], data["entries"]
+            return data
+        except (ValueError, KeyError, TypeError) as e:
+            raise GlossaryError("현재 용어표 파일이 손상되었습니다. 이전 버전으로 되돌리거나 직제기구표를 다시 올려 주세요.") from e
 
     def current(self) -> dict:
         data = self._read()
@@ -50,6 +56,8 @@ class GlossaryManager:
     def preview(self, content: bytes, filename: str) -> dict:
         if not content:
             raise GlossaryError("빈 파일입니다.")
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise GlossaryError("파일이 너무 큽니다. 10MB 이하의 직제기구표(.xlsx)만 올릴 수 있습니다.")
         self.upload_dir.mkdir(parents=True, exist_ok=True)
         upload_id = uuid.uuid4().hex
         path = self.upload_dir / f"{upload_id}.xlsx"

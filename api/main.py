@@ -111,10 +111,14 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     @app.get("/health", tags=["상태"], summary="서버 상태와 모드")
     def health():
         """`mode`가 `sample`이면 샘플 응답을 돌려주는 중입니다."""
-        g = svc.glossary.current()
+        try:
+            g = svc.glossary.current()
+        except GlossaryError as e:  # 용어표가 손상돼도 서버 상태는 볼 수 있어야 한다
+            g = {"source_file": None, "entries": 0, "generated_at": None, "error": str(e)}
         return {"status": "ok", "mode": backend.mode,
                 "warning": "샘플 모드: 실제 수집·번역·게시를 하지 않고 샘플을 돌려줍니다." if backend.mode == "sample" else None,
-                "glossary": {"source_file": g["source_file"], "entries": g["entries"], "generated_at": g["generated_at"]},
+                "glossary": {"source_file": g["source_file"], "entries": g["entries"], "generated_at": g["generated_at"],
+                             "error": g.get("error")},
                 "keys": {"anthropic": bool(s.anthropic_api_key), "openai": bool(s.openai_api_key and s.openai_model),
                          "gemini": bool(s.gemini_api_key), "wordpress": bool(s.wp_user and s.wp_app_password)},
                 "providers": {"translate": s.translate_provider, "proofread": s.proofread_provider}}

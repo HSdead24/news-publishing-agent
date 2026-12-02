@@ -23,9 +23,7 @@ from pathlib import Path
 
 import openpyxl
 
-class GlossaryError(ValueError):
-    """용어표 파일을 읽을 수 없을 때. message는 담당자에게 보여 줄 수 있는 설명이다."""
-
+from .errors import GlossaryError  # noqa: F401  (다른 모듈이 glossary.build에서 가져다 쓴다)
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "glossary.json"

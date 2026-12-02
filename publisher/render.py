@@ -7,12 +7,32 @@
 import html
 import re
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 
 from translation.segments import FMT
 
 from .client import PublishError
+
+# 승인본 본문은 웹앱(편집기)에서 온다. 어떤 경로로든 스크립트가 WordPress 글에 저장되지 않게 게시 직전에 한 번 더 걸러 낸다.
+IFRAME_HOSTS = {"www.youtube.com", "youtube.com", "www.youtube-nocookie.com", "player.vimeo.com"}
+_DANGEROUS_TAGS = ["script", "style", "object", "embed", "form", "base", "meta", "link"]
+
+
+def strip_dangerous(soup: BeautifulSoup) -> None:
+    for tag in soup.find_all(_DANGEROUS_TAGS):
+        tag.decompose()
+    for tag in soup.find_all("iframe"):
+        if urlparse(tag.get("src", "")).hostname not in IFRAME_HOSTS or not tag.get("src", "").startswith("https://"):
+            tag.decompose()
+    for tag in soup.find_all(True):
+        for attr in list(tag.attrs):
+            val = str(tag.attrs[attr]).strip().lower()
+            if attr.lower().startswith("on") or (attr.lower() in ("href", "src", "action", "formaction")
+                                                   and val.startswith(("javascript:", "vbscript:", "data:text/html"))):
+                del tag.attrs[attr]
+
 
 MARKER = re.compile(r"<!--\s*sogang-news-agent:article_id=(\w+);version=(\d+)\s*-->")
 
@@ -42,6 +62,7 @@ def render_content(article_id: str, version: int, body: str, media: dict[str, Me
     if "data-confirm-id" in body:
         raise PublishError("not_approved", "본문에 담당자 확인이 필요한 표시가 남아 있어 게시할 수 없습니다.")
     soup = BeautifulSoup(body, "html.parser")
+    strip_dangerous(soup)
     for fig in soup.find_all("figure"):
         pid = fig.get("data-photo-id")
         ref = media.get(pid) if pid else None

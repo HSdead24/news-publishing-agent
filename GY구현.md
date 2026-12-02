@@ -22,7 +22,7 @@ GY 담당 부분은 대부분 구현되었습니다. 아직 못 해 본 것은 �
 | 용어표 화면 갱신 API | **완료**(미리보기·적용·이력·되돌리기) | 실제 직제기구표로 변경 내역·적용·되돌리기 검증 |
 | 문서·제출물 | **초안만** | – |
 
-자동 테스트 144개가 모두 통과합니다(`python -m pytest`).
+자동 테스트 161개가 모두 통과합니다(`python -m pytest`).
 
 ## 단계별 자세히
 
@@ -59,6 +59,11 @@ GY 담당 부분은 대부분 구현되었습니다. 아직 못 해 본 것은 �
 - 결과는 `success` / `failed` / `unknown`이고, 사진만 올라가고 실패해도 `media_ids`를 돌려줍니다. 형식은 `contracts/publish_result.*.json` 참고.
 - 실서버에서 게시, 중복 방지, 수정본 갱신, WordPress 중지 후 복구까지 확인했습니다.
 - 실행: `python -m publisher check` / `python -m publisher publish contracts/approved.sample.json`
+
+### 오류 대응 점검 (2026-12-03)
+- 장애 상황에 대입해 약점을 찾아 고쳤습니다: **같은 기사 동시 게시 시 글 중복 생성**, 최신 글 뒤에 옛 승인본을 보낼 때의 혼동, **임의 파일이 WordPress에 올라갈 수 있던 보안 문제**, 승인본 HTML의 스크립트, 용어표 파일 문제, 잘못된 설정, 큰 사진(413), 큰 업로드. 자세한 내용은 [합의사항.md](합의사항.md) 10번.
+- 담당자용 오류 안내서: [docs/troubleshooting.md](docs/troubleshooting.md). 오류 종류별 원인·조치와 WordPress·수집·번역·용어표 문제 해결법.
+- **실서버 점검 도구** `python -m collector check`(읽기 전용, 약 25번 요청)를 만들었습니다. 2페이지 이후, 정렬, 날짜 경계, 게시판별 상세·사진을 확인합니다. **사용자 PC에서 한 번 실행해야 결과를 알 수 있습니다.**
 
 ### ⑥ API 서버 (`api/`) — 담당자 웹앱이 부르는 창구
 - FastAPI. `python -m api`로 켜면 `http://localhost:8000/docs`에 요청 목록과 시험 호출이 자동으로 생깁니다. 자세한 설명과 JS 예제는 [docs/api.md](docs/api.md).

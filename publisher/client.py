@@ -63,6 +63,9 @@ class WordPressClient:
         if r.status_code == 404 and "rest_no_route" in r.text:
             raise PublishError("not_found", "WordPress REST API 주소를 찾을 수 없습니다. WP_BASE_URL과 고유주소 설정을 확인하세요.",
                                status=404)
+        if r.status_code == 413:
+            raise PublishError("wp_error", "사진 또는 글의 크기가 WordPress 서버의 한도를 넘었습니다. (HTTP 413) 시험용 WordPress는 "
+                                           "wordpress/uploads.ini의 upload_max_filesize·post_max_size를 늘린 뒤 다시 시작하세요.", status=413)
         if r.status_code >= 400:
             raise PublishError("wp_error", f"WordPress가 요청을 거부했습니다. (HTTP {r.status_code}) {_wp_message(r)}",
                                status=r.status_code)

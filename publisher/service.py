@@ -9,6 +9,7 @@
 """
 import hashlib
 import mimetypes
+import threading
 from pathlib import Path
 
 from collector.images import resolve_local
@@ -24,6 +25,18 @@ log = get_logger("publisher")
 
 CATEGORY = {"news": "Sogang News", "people": "Sogang People", "research": "Research"}
 MEDIA_STAGE = "publish_media"
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+
+
+# 같은 기사를 동시에 게시하면(더블클릭 등) 둘 다 "글 없음"으로 보고 글을 두 번 만들 수 있다.
+# API는 요청마다 Publisher를 새로 만들므로, 기사별 잠금은 모든 Publisher가 공유한다. (서버 프로세스가 하나일 때 유효)
+_LOCKS: dict[str, threading.Lock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _article_lock(article_id: str) -> threading.Lock:
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(article_id, threading.Lock())
 
 
 def post_slug(article_id: str) -> str:
@@ -42,7 +55,8 @@ class Publisher:
         aid, ver = approved.article_id, approved.version
         uploaded: dict[str, MediaRef] = {}
         try:
-            result = self._publish(approved, uploaded)
+            with _article_lock(aid):  # 같은 기사는 한 번에 하나만 처리한다
+                result = self._publish(approved, uploaded)
         except PublishError as e:
             stage = getattr(e, "stage", None) or "publish"
             result = PublishResult(article_id=aid, version=ver, status=PublishStatus.FAILED, failed_stage=stage,
@@ -58,6 +72,12 @@ class Publisher:
         # 확인 표시가 남았는지, 본문의 사진이 모두 승인본에 있는지 올리기 전에 검사한다
         self._stage("validate", lambda: render_content(
             aid, ver, approved.body, {p.photo_id: MediaRef(0, "x") for p in approved.photos}))
+
+        # 더 최신 승인본이 이미 게시되어 있으면, 옛 승인본으로 되돌리지 않고 거부한다
+        newest = self.store.latest_success_version(aid)
+        if newest is not None and newest > ver:
+            raise _tag("validate", PublishError(
+                "not_approved", f"이미 더 최신 승인본(v{newest})이 게시되어 있어 v{ver}은 게시할 수 없습니다. 최신 승인본을 다시 보내세요."))
 
         # 이미 같은 승인본이 게시되어 있으면 그대로 돌려준다 (중복 방지)
         prior = self.store.last_publish(aid, ver)
@@ -116,6 +136,11 @@ class Publisher:
                 path = resolve_local(p.local_path) if p.local_path else None
                 if not path or not path.exists():
                     raise PublishError("file", f"사진 파일이 없습니다({p.photo_id}). 기사를 다시 가져오세요.")
+                # 요청 본문의 경로를 그대로 믿으면 서버 PC의 아무 파일이나 WordPress에 올릴 수 있다 → data 폴더 안의 이미지만 허용
+                if not path.resolve().is_relative_to(self.settings.data_dir.resolve()):
+                    raise PublishError("file", f"허용되지 않은 사진 경로입니다({p.photo_id}). 서버가 내려받은 사진(data/images/…)만 올릴 수 있습니다.")
+                if path.suffix.lower() not in IMAGE_SUFFIXES:
+                    raise PublishError("file", f"이미지 파일이 아닙니다({p.photo_id}, {path.suffix or '확장자 없음'}).")
                 data = path.read_bytes()
                 digest = hashlib.sha256(data).hexdigest()
                 hit = cache.get(p.photo_id)

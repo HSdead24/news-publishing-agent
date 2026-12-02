@@ -15,6 +15,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .errors import GlossaryError
+
 GLOSSARY_PATH = Path(__file__).resolve().parent / "glossary.json"
 
 # 긴 것부터 비교해야 하므로 길이 내림차순
@@ -50,11 +52,22 @@ class Glossary:
         self.meta: dict = {}
 
     def _load(self) -> None:
-        mtime = self.path.stat().st_mtime_ns
+        try:
+            mtime = self.path.stat().st_mtime_ns
+        except FileNotFoundError:
+            raise GlossaryError("용어표 파일(glossary/glossary.json)이 없습니다. `python -m glossary.build`로 직제기구표에서 만들거나, "
+                                "화면의 용어표 갱신에서 직제기구표 파일을 올려 주세요.") from None
         if mtime == self._mtime:
             return
-        data = json.loads(self.path.read_text(encoding="utf-8"))
-        self._entries = {e["ko"]: e for e in data["entries"]}
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            entries = {e["ko"]: e for e in data["entries"]}
+            for e in entries.values():
+                e["en"]  # 영문명이 없는 항목도 손상으로 본다
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            raise GlossaryError("용어표 파일이 손상되었습니다. 용어표 갱신 화면의 '이전 버전으로 되돌리기'를 쓰거나 "
+                                f"`python -m glossary.build`로 다시 만드세요. (원인: {type(e).__name__})") from e
+        self._entries = entries
         self.meta = data.get("meta", {})
         self._terms = sorted(self._entries, key=len, reverse=True)
         self._mtime = mtime

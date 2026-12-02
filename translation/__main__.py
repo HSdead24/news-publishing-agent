@@ -26,8 +26,8 @@ def main(argv=None) -> int:
     r.add_argument("--skip-proofread", action="store_true", help="ChatGPT 교정을 건너뜀")
     args = ap.parse_args(argv)
 
-    setup_logging()
     try:
+        setup_logging()  # 설정 값이 잘못됐으면 여기서 설명과 함께 알린다
         article = CollectorService().fetch(args.article_id)
         pipeline = TranslationPipeline(
             make_translator(), None if args.skip_proofread else make_proofreader())

@@ -69,7 +69,24 @@ def _path(name: str, default: str) -> Path:
     return p if p.is_absolute() else BASE_DIR / p
 
 
+def _num(name: str, default, cast):
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        return cast(raw)
+    except ValueError:
+        raise ConfigError(f"{name} 값이 숫자가 아닙니다: {raw!r}. .env에서 숫자로 고쳐 주세요. (예: {name}={default})") from None
+
+
 def get_settings() -> Settings:
+    s = _build_settings()
+    if s.watch_interval_sec < 60:
+        raise ConfigError(f"WATCH_INTERVAL_SEC는 60초 이상이어야 합니다. (서강대 서버에 부담을 주지 않기 위함, 현재 {s.watch_interval_sec})")
+    return s
+
+
+def _build_settings() -> Settings:
     return Settings(
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", ""),
         openai_api_key=os.getenv("OPENAI_API_KEY", ""),
@@ -81,14 +98,14 @@ def get_settings() -> Settings:
         openai_model=os.getenv("OPENAI_MODEL", ""),
         data_dir=_path("DATA_DIR", "data"),
         log_dir=_path("LOG_DIR", "logs"),
-        request_timeout=float(os.getenv("REQUEST_TIMEOUT", "30")),
-        watch_interval_sec=int(os.getenv("WATCH_INTERVAL_SEC", "600")),
+        request_timeout=_num("REQUEST_TIMEOUT", 30.0, float),
+        watch_interval_sec=_num("WATCH_INTERVAL_SEC", 600, int),
         http_user_agent=os.getenv("HTTP_USER_AGENT") or Settings.http_user_agent,
-        request_interval=float(os.getenv("REQUEST_INTERVAL", "0.5")),
+        request_interval=_num("REQUEST_INTERVAL", 0.5, float),
         api_mode=(os.getenv("API_MODE") or "live").strip().lower(),
         watch_enabled=(os.getenv("WATCH_ENABLED") or "true").strip().lower() in ("1", "true", "yes", "on"),
         api_cors_origins=os.getenv("API_CORS_ORIGINS", ""),
-        sample_step_seconds=float(os.getenv("SAMPLE_STEP_SECONDS", "1.0")),
+        sample_step_seconds=_num("SAMPLE_STEP_SECONDS", 1.0, float),
         translate_provider=(os.getenv("TRANSLATE_PROVIDER") or "anthropic").strip().lower(),
         proofread_provider=(os.getenv("PROOFREAD_PROVIDER") or "openai").strip().lower(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", ""),

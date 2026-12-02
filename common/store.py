@@ -193,6 +193,13 @@ class Store:
         d["payload"] = json.loads(d["payload"]) if d["payload"] else None
         return d
 
+    def latest_success_version(self, article_id: str) -> int | None:
+        """게시에 성공한 가장 높은 승인본 버전."""
+        with self._conn() as c:
+            row = c.execute("SELECT MAX(version) FROM publish_log WHERE article_id=? AND status='success'",
+                            (article_id,)).fetchone()
+        return row[0]
+
     def latest_publish(self, article_id: str) -> dict | None:
         """버전과 상관없이 가장 최근 게시 시도."""
         with self._conn() as c:

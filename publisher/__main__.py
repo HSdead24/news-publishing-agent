@@ -24,8 +24,8 @@ def main(argv=None) -> int:
     p.add_argument("file")
     args = ap.parse_args(argv)
 
-    setup_logging()
     try:
+        setup_logging()  # 설정 값이 잘못됐으면 여기서 설명과 함께 알린다
         if args.cmd == "check":
             info = WordPressClient.from_settings().check()
             print(f"연결 성공: 계정 '{info['name']}' (역할 {', '.join(info['roles'] or [])})")

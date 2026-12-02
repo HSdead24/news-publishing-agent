@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from dataclasses import replace
 
 import httpx
@@ -26,6 +27,7 @@ class FakeWP:
         self.upload_fail_at = None     # n번째 사진 업로드를 실패시킨다(1부터)
         self.create_mode = "ok"        # ok | http500 | lost_after_create | lost_before_create
         self.lookup_fail = False       # 글 조회(GET posts?slug=)를 실패시킨다
+        self.slow_lookup = 0.0         # 글 조회를 이만큼(초) 늦춘다 (동시 요청이 겹치는 상황 시험)
 
     def _id(self):
         self.next_id += 1
@@ -67,7 +69,10 @@ class FakeWP:
         if path == "posts" and req.method == "GET":
             if self.lookup_fail:
                 return httpx.Response(500, json={"code": "x", "message": "db down"})
-            return httpx.Response(200, json=[p for p in self.posts if p["slug"] == q.get("slug")])
+            found = [p for p in self.posts if p["slug"] == q.get("slug")]  # 먼저 조회하고
+            if self.slow_lookup:
+                time.sleep(self.slow_lookup)  # 응답이 늦게 도착한다 → 그 사이 다른 요청이 글을 만들 수 있다(경합)
+            return httpx.Response(200, json=found)
         if re.fullmatch(r"posts/\d+", path) and req.method == "GET":
             p = next((p for p in self.posts if p["id"] == int(path.split("/")[1])), None)
             return httpx.Response(200, json=p) if p else httpx.Response(404, json={"code": "rest_post_invalid_id"})
