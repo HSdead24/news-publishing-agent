@@ -1,0 +1,358 @@
+import json
+import re
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from collector.parser import parse_detail
+from common.config import get_settings
+from common.models import CollectedArticle, Draft
+from common.store import Store
+from glossary.matcher import Glossary
+from translation.base import BatchResult, Flag, TranslateError, check_segments, make_batches
+from translation.chatgpt_step import GPTProofreader
+from translation.claude_step import ClaudeTranslator
+from translation.pipeline import TranslationPipeline
+from translation.segments import BodyDoc, Segment, sanitize_inline
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+def article_from(fixture) -> CollectedArticle:
+    return parse_detail(json.loads((FIX / fixture).read_text(encoding="utf-8"))["data"])
+
+
+def article_html(html, aid="900001") -> CollectedArticle:
+    return CollectedArticle.model_validate({
+        "article_id": aid, "url": "u", "board": "news", "title_ko": "제목", "published_at": "2026-12-01T10:00:00+09:00",
+        "body_html": html, "photos": []})
+
+
+# --- 문단 분해·조립 ------------------------------------------------
+def test_segments_roundtrip_and_targets():
+    a = article_from("detail_551876_research_trimmed.json")
+    doc = BodyDoc(a.body_html)
+    assert doc.render({}) == a.body_html
+    ids = [s.id for s in doc.segments]
+    assert ids == [f"s{i}" for i in range(1, len(ids) + 1)]
+    assert set(doc.captions()) == {"p1", "p2"}  # 캡션도 번역 대상 문단이다
+
+
+def test_render_replaces_only_text_and_keeps_figures():
+    a = article_from("detail_551968_people_trimmed.json")
+    doc = BodyDoc(a.body_html)
+    out = doc.render({s.id: f"EN {s.id}" for s in doc.segments})
+    assert out.count("<figure") == 2
+    assert 'src="https://www.sogang.ac.kr/dataview/board/610/f8f7a35d-1eda-419f-992c-773d2a96f9a1.jpg"' in out
+    assert "<figcaption>EN s3</figcaption>" in out
+
+
+def test_sanitize_inline_keeps_only_safe_tags():
+    assert sanitize_inline("A &amp; <b>B</b> <script>x</script><a href='javascript:1'>l</a> "
+                           "<a href='https://x.y/?a=1&b=2'>m</a>") == \
+        'A &amp; <strong>B</strong> l <a href="https://x.y/?a=1&amp;b=2">m</a>'
+
+
+# --- 응답 검사·묶음 ------------------------------------------------
+def test_check_segments_errors_and_notes():
+    src = [Segment("s1", '<a href="https://a.b">링크</a> 195명'), Segment("s2", "둘째")]
+    errors, notes = check_segments(src, {"s1": "link, 20 people"})
+    assert any("s2" in e for e in errors) and any("href" in e for e in errors)
+    assert any("195" in n for n in notes)
+    errors, notes = check_segments(src, {"s1": '<a href="https://a.b">link</a> 195', "s2": "second"})
+    assert errors == [] and notes == []
+    assert check_segments(src, {"s1": "x", "s2": "y", "s9": "z"})[0]  # 원문에 없는 번호
+
+
+def test_make_batches_splits_by_size():
+    segs = [Segment(f"s{i}", "가" * 400) for i in range(1, 7)]
+    batches = make_batches(segs, budget_chars=1000)
+    assert [len(b) for b in batches] == [2, 2, 2]
+    assert make_batches([Segment("s1", "가" * 5000)], 1000) == [[Segment("s1", "가" * 5000)]]
+
+
+# --- Claude 단계 --------------------------------------------------
+def article_payload(kwargs):
+    content = kwargs["messages"][0]["content"] if "system" in kwargs and kwargs["messages"] else ""
+    return json.loads(re.search(r"<article>\n(.*)\n</article>", content, re.S).group(1))
+
+
+class FakeClaude:
+    def __init__(self, respond):
+        self.respond, self.calls = respond, []
+        self.messages = self
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        out = self.respond(kw, len(self.calls))
+        if isinstance(out, Exception):
+            raise out
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=out)], stop_reason="tool_use")
+
+
+def good(kw, n):
+    p = article_payload(kw)
+    return {"title": "EN " + p["title"], "segments": [{"id": s["id"], "text": "EN " + s["ko"]} for s in p["segments"]],
+            "flagged_terms": []}
+
+
+SEGS = [Segment("s1", "<strong>첫째</strong>"), Segment("s2", "둘째")]
+
+
+def test_claude_request_shape_and_result():
+    fake = FakeClaude(good)
+    res = ClaudeTranslator(fake, "claude-sonnet-5-5").translate("제목", SEGS, ["발전홍보팀 → Office of Public Affairs"])
+    call = fake.calls[0]
+    assert call["model"] == "claude-sonnet-5-5"
+    assert call["tool_choice"] == {"type": "tool", "name": "submit_translation"}
+    assert "발전홍보팀 → Office of Public Affairs" in call["messages"][0]["content"]
+    assert "EXACTLY" in call["system"] and "do NOT invent" in call["system"].lower().replace("not ", "not ") \
+        or "NOT invent" in call["system"]
+    assert res.title == "EN 제목" and res.segments["s1"] == "EN <strong>첫째</strong>"
+
+
+def test_claude_retries_with_feedback_when_segment_missing():
+    def respond(kw, n):
+        d = good(kw, n)
+        if n == 1:
+            d["segments"] = d["segments"][:1]
+        return d
+
+    fake = FakeClaude(respond)
+    res = ClaudeTranslator(fake, "m").translate("제목", SEGS, [])
+    assert len(fake.calls) == 2 and set(res.segments) == {"s1", "s2"}
+    assert "s2" in fake.calls[1]["messages"][-1]["content"]  # 무엇이 틀렸는지 알려 줬다
+
+
+def test_claude_gives_up_after_three_bad_answers():
+    fake = FakeClaude(lambda kw, n: {"title": "t", "segments": [], "flagged_terms": []})
+    with pytest.raises(TranslateError) as e:
+        ClaudeTranslator(fake, "m").translate("제목", SEGS, [])
+    assert e.value.kind == "bad_output" and len(fake.calls) == 3
+
+
+def test_claude_api_errors_become_readable_messages():
+    class RateLimitError(Exception):
+        pass
+
+    class AuthenticationError(Exception):
+        pass
+
+    with pytest.raises(TranslateError) as e:
+        ClaudeTranslator(FakeClaude(lambda kw, n: RateLimitError("429")), "m").translate("제목", SEGS, [])
+    assert e.value.kind == "rate_limit" and "한도" in str(e.value)
+    with pytest.raises(TranslateError) as e:
+        ClaudeTranslator(FakeClaude(lambda kw, n: AuthenticationError("401")), "m").translate("제목", SEGS, [])
+    assert e.value.kind == "auth" and ".env" in str(e.value)
+
+
+def test_claude_truncated_output_is_reported():
+    fake = FakeClaude(good)
+    fake.create = lambda **kw: SimpleNamespace(content=[], stop_reason="max_tokens")
+    with pytest.raises(TranslateError) as e:
+        ClaudeTranslator(fake, "m").translate("제목", SEGS, [])
+    assert e.value.kind == "too_long"
+
+
+# --- ChatGPT 단계 -------------------------------------------------
+class FakeOpenAI:
+    def __init__(self, respond):
+        self.respond, self.calls = respond, []
+        self.chat = SimpleNamespace(completions=self)
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        out = self.respond(kw, len(self.calls))
+        msg = SimpleNamespace(content=json.dumps(out, ensure_ascii=False), refusal=None)
+        return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason="stop")])
+
+
+def test_gpt_proofread_returns_corrected_text_and_notes():
+    def respond(kw, n):
+        p = json.loads(re.search(r"<article>\n(.*)\n</article>", kw["messages"][1]["content"], re.S).group(1))
+        return {"title": p["title"]["en"] + "!", "segments": [{"id": s["id"], "text": s["en"] + "!"} for s in p["segments"]],
+                "changes": [{"id": "s2", "note": "오역 수정"}], "flagged_terms": [{"term_ko": "가", "tentative_en": "A"}]}
+
+    fake = FakeOpenAI(respond)
+    pairs = [(SEGS[0], "<strong>First</strong>"), (SEGS[1], "Second")]
+    res = GPTProofreader(fake, "my-model").proofread("제목", "Title", pairs, [], [])
+    call = fake.calls[0]
+    assert call["model"] == "my-model" and call["response_format"]["json_schema"]["strict"] is True
+    assert res.segments["s2"] == "Second!" and res.title == "Title!"
+    assert res.flagged == [Flag("가", "A")]
+    assert "s2: 오역 수정" in res.notes
+
+
+def test_gpt_missing_model_name_is_a_config_error(monkeypatch):
+    from common.config import ConfigError
+    monkeypatch.setenv("OPENAI_API_KEY", "x")
+    monkeypatch.setenv("OPENAI_MODEL", "")
+    with pytest.raises(ConfigError) as e:
+        GPTProofreader.from_settings(replace(get_settings(), openai_api_key="x", openai_model=""))
+    assert "OPENAI_MODEL" in str(e.value)
+
+
+# --- 파이프라인 ---------------------------------------------------
+class FakeTranslator:
+    model = "fake-claude"
+
+    def __init__(self, fn=None, flags=None):
+        self.calls, self.flags, self.fn = [], flags or [], fn
+
+    def translate(self, title_ko, segments, hints):
+        self.calls.append((title_ko, [s.id for s in segments], hints))
+        text = self.fn or (lambda s: f"EN[{s.id}] " + ("Law School " if "법학전문대학원" in s.html else ""))
+        return BatchResult(title="EN title", segments={s.id: text(s) for s in segments}, flagged=list(self.flags))
+
+
+class FakeProof:
+    model = "fake-gpt"
+
+    def __init__(self, fail=None, flags=None):
+        self.calls, self.fail, self.flags = 0, fail, flags
+
+    def proofread(self, title_ko, title_en, pairs, hints, flagged):
+        self.calls += 1
+        if self.fail:
+            raise self.fail
+        return BatchResult(title=title_en, segments={s.id: en + " ok" for s, en in pairs},
+                           flagged=[Flag(**f) for f in flagged] if self.flags is None else self.flags,
+                           notes=["s1: 수정"])
+
+
+@pytest.fixture
+def env(tmp_path):
+    settings = replace(get_settings(), data_dir=tmp_path)
+    store = Store(tmp_path / "t.db")
+    return settings, store
+
+
+def make_pipeline(env, translator, proof, **kw):
+    settings, store = env
+    return TranslationPipeline(translator, proof, store, Glossary(), settings, **kw), store
+
+
+def test_pipeline_builds_draft_with_structure_and_captions(env):
+    art = article_from("detail_551968_people_trimmed.json")
+    p, store = make_pipeline(env, FakeTranslator(), FakeProof())
+    store.upsert_article(art.article_id, art.url, "people", "2026-12-01", art.title_ko)
+    d = p.run(art)
+    Draft.model_validate(d.model_dump(mode="json"))
+    assert d.title_en == "EN title" and d.title_ko == "한국법학교수회 제18대 회장 선출"
+    assert d.body_ko == art.body_html
+    assert d.body_en.count("<figure") == 2 and d.body_en.count("<img") == 2
+    for ph in d.photos:
+        assert ph.source_url in d.body_en
+    assert d.photos[0].caption_en.startswith("EN[") and d.photos[0].caption_ko == "법학전문대학원 임지봉 교수"
+    assert d.glossary_source == "직제기구표_20261007.xlsx"
+    assert store.get_article(art.article_id)["status"] == "proofread"
+    assert d.confirm_items == []  # 법학전문대학원 → Law School 이 지켜졌고 보고된 미확정 항목도 없음
+
+
+def test_pipeline_sends_glossary_hints_for_terms_in_article(env):
+    art = article_from("detail_551968_people_trimmed.json")
+    t = FakeTranslator()
+    make_pipeline(env, t, FakeProof())[0].run(art)
+    assert "법학전문대학원 → Law School" in t.calls[0][2]
+
+
+def test_unknown_internal_unit_is_marked_and_listed(env):
+    art = article_html("<p>본교 신설센터가 대학원과 협약했다.</p>")
+    t = FakeTranslator(fn=lambda s: "The New Unit signed with the Graduate School.",
+                       flags=[Flag("신설센터", "New Unit")])
+    p, _ = make_pipeline(env, t, FakeProof(flags=[Flag("신설센터", "New Unit"), Flag("대학원", "Graduate School")]))
+    d = p.run(art)
+    by = {i.term_ko: i for i in d.confirm_items}
+    assert by["신설센터"].reason == "not_in_glossary" and by["신설센터"].candidates == ["New Unit"]
+    assert by["대학원"].reason == "ambiguous" and by["대학원"].candidates == ["Graduate Schools", "Graduate School"]
+    cid = by["신설센터"].id
+    assert f'<mark data-confirm-id="{cid}">New Unit</mark>' in d.body_en
+    assert f'<mark data-confirm-id="{by["대학원"].id}">Graduate School</mark>' in d.body_en
+
+
+def test_ambiguous_glossary_term_is_listed_even_if_model_forgot_to_flag(env):
+    art = article_html("<p>대학원이 발표했다.</p>")
+    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "The graduate school announced."), FakeProof(flags=[]))
+    d = p.run(art)
+    assert [(i.term_ko, i.reason) for i in d.confirm_items] == [("대학원", "ambiguous")]
+    assert "<mark" not in d.body_en  # 위치를 알 수 없으면 표시 없이 목록에만
+
+
+def test_bogus_or_known_flags_are_dropped(env):
+    art = article_html("<p>법학전문대학원 교수가 말했다.</p>")
+    flags = [Flag("없는용어", "X"), Flag("법학전문대학원", "Law School")]
+    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "A Law School professor said."), FakeProof(flags=flags))
+    assert p.run(art).confirm_items == []
+
+
+def test_changed_official_name_is_reported_as_model_generated(env):
+    art = article_html("<p>발전홍보팀이 안내했다.</p>")
+    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "The PR team announced."), FakeProof(flags=[]))
+    d = p.run(art)
+    assert [(i.term_ko, i.reason, i.candidates) for i in d.confirm_items] == \
+        [("발전홍보팀", "model_generated", ["Office of Public Affairs"])]
+    ok = TranslationPipeline(FakeTranslator(fn=lambda s: "The Office of Public Affairs announced."), FakeProof(flags=[]),
+                             env[1], Glossary(), env[0]).run(art, force=True)
+    assert ok.confirm_items == []
+
+
+def test_ampersand_vs_and_in_official_name_is_not_a_problem(env):
+    art = article_html("<p>교수학습센터가 개최했다.</p>")
+    p, _ = make_pipeline(env, FakeTranslator(fn=lambda s: "The Center for Teaching and Learning held it."),
+                         FakeProof(flags=[]))
+    assert p.run(art).confirm_items == []
+
+
+def test_stage_results_are_reused_and_force_reruns(env):
+    art = article_from("detail_551968_people_trimmed.json")
+    t, pr = FakeTranslator(), FakeProof()
+    p, _ = make_pipeline(env, t, pr)
+    p.run(art)
+    p.run(art)
+    assert len(t.calls) == 1 and pr.calls == 1
+    p.run(art, force=True)
+    assert len(t.calls) == 2 and pr.calls == 2
+
+
+def test_resume_from_failed_proofread_keeps_translation(env):
+    art = article_from("detail_551968_people_trimmed.json")
+    t = FakeTranslator()
+    p, store = make_pipeline(env, t, FakeProof(fail=TranslateError("rate_limit", "한도")))
+    with pytest.raises(TranslateError):
+        p.run(art)
+    assert store.get_stage(art.article_id, "translate") is not None
+    assert store.get_stage(art.article_id, "proofread") is None
+    p2, _ = make_pipeline(env, t, FakeProof())
+    d = p2.run(art)
+    assert len(t.calls) == 1  # 번역은 다시 하지 않았다
+    assert d.body_en.endswith("</figure>") and " ok" in d.body_en
+
+
+def test_long_article_is_translated_in_batches_and_merged(env):
+    art = article_html("".join(f"<p>문단 {i} " + "가" * 300 + "</p>" for i in range(1, 8)))
+    t = FakeTranslator()
+    p, _ = make_pipeline(env, t, FakeProof(), batch_chars=700)
+    d = p.run(art)
+    assert len(t.calls) > 1
+    assert d.body_en.count("<p>") == 7
+
+
+def test_translation_only_mode_sets_translated_status(env):
+    art = article_html("<p>본문</p>")
+    p, store = make_pipeline(env, FakeTranslator(), None)
+    store.upsert_article(art.article_id, art.url, "news", "2026-12-01", art.title_ko)
+    p.run(art)
+    assert store.get_article(art.article_id)["status"] == "translated"
+
+
+def test_title_with_flagged_term_gets_mark(env):
+    art = article_html("<p>신설센터 소식</p>")
+    art.title_ko = "신설센터 개소"
+    t = FakeTranslator(fn=lambda s: "News of New Unit", flags=[Flag("신설센터", "New Unit")])
+    t_title = BatchResult(title="New Unit Opens", segments={"s1": "News of New Unit"}, flagged=[Flag("신설센터", "New Unit")])
+    t.translate = lambda title_ko, segments, hints: t_title
+    p, _ = make_pipeline(env, t, FakeProof(flags=[Flag("신설센터", "New Unit")]))
+    d = p.run(art)
+    assert d.title_en == '<mark data-confirm-id="c1">New Unit</mark> Opens'

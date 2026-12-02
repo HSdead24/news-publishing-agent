@@ -1,0 +1,146 @@
+"""수집된 기사 → 번역(Claude) → 교정(ChatGPT) → 담당자 검토용 초안(Draft).
+
+- 단계(translate, proofread)마다 결과를 저장해, 실패하면 실패한 단계부터 다시 한다. force=True면 처음부터 다시.
+- 용어표에 없는 교내 조직명·영문명이 둘 이상인 항목은 임의로 확정하지 않고, 본문에 <mark data-confirm-id>로
+  표시하고 confirm_items에 올린다 (합의사항 2-7, 2-14).
+- 번역 결과가 용어표의 공식 영문명을 지키지 않았으면 'model_generated'로 올린다.
+"""
+from datetime import datetime
+
+from common.config import Settings, get_settings
+from common.logging import get_logger
+from common.models import ArticleStatus, CollectedArticle, ConfirmItem, Draft
+from common.store import KST, Store
+from glossary.matcher import Glossary, Match, hint_lines, missing_official_names, unique_terms
+
+from .base import BatchResult, Flag, TranslateError, make_batches
+from .segments import BodyDoc, Segment, mark_in_text, plain_text
+
+log = get_logger("translation")
+
+
+class TranslationPipeline:
+    def __init__(self, translator, proofreader=None, store: Store | None = None, glossary: Glossary | None = None,
+                 settings: Settings | None = None, batch_chars: int = 5000):
+        self.settings = settings or get_settings()
+        self.translator, self.proofreader = translator, proofreader
+        self.store = store or Store(self.settings.db_path)
+        self.glossary = glossary or Glossary()
+        self.batch_chars = batch_chars
+
+    # --- 실행 -------------------------------------------------
+    def run(self, article: CollectedArticle, force: bool = False) -> Draft:
+        aid = article.article_id
+        doc = BodyDoc(article.body_html)
+        segs = doc.segments
+        ko_text = "\n".join([article.title_ko] + [plain_text(s.html) for s in segs])
+        matches = self.glossary.find(ko_text)
+        hints = hint_lines(matches)
+
+        tr = None if force else self.store.get_stage(aid, "translate")
+        redo_proof = force
+        if tr is None:
+            tr = self._stage(aid, "translate", lambda: self._translate(article.title_ko, segs, hints))
+            redo_proof = True  # 번역이 새로 나왔으면 이전 교정 결과는 쓸 수 없다
+        final = tr
+        if self.proofreader:
+            pr = None if redo_proof else self.store.get_stage(aid, "proofread")
+            if pr is None:
+                pr = self._stage(aid, "proofread", lambda: self._proofread(article.title_ko, tr, segs, hints))
+            final = pr
+        draft = self._assemble(article, doc, final, matches, ko_text)
+        self.store.save_stage(aid, "draft", draft.model_dump(mode="json"))
+        row = self.store.get_article(aid)
+        if row and row["status"] in (ArticleStatus.COLLECTED.value, ArticleStatus.DETAIL_FETCHED.value,
+                                     ArticleStatus.TRANSLATED.value):
+            self.store.set_status(aid, ArticleStatus.PROOFREAD.value if self.proofreader
+                                  else ArticleStatus.TRANSLATED.value)
+        return draft
+
+    def _stage(self, aid: str, name: str, fn) -> dict:
+        try:
+            payload = fn()
+        except TranslateError as e:
+            self.store.save_stage(aid, name, error=f"{e.kind}: {e}")
+            raise
+        self.store.save_stage(aid, name, payload)
+        return payload
+
+    # --- 단계 -------------------------------------------------
+    def _translate(self, title_ko: str, segs: list[Segment], hints: list[str]) -> dict:
+        results = [self.translator.translate(title_ko, batch, hints)
+                   for batch in make_batches(segs, self.batch_chars)]
+        return _merge(results, getattr(self.translator, "model", ""))
+
+    def _proofread(self, title_ko: str, tr: dict, segs: list[Segment], hints: list[str]) -> dict:
+        flagged = tr["flagged"]
+        results = []
+        for batch in make_batches(segs, self.batch_chars):
+            pairs = [(s, tr["segments"][s.id]) for s in batch]
+            results.append(self.proofreader.proofread(title_ko, tr["title"], pairs, hints, flagged))
+        return _merge(results, getattr(self.proofreader, "model", ""))
+
+    # --- 초안 조립 ----------------------------------------------
+    def _assemble(self, article: CollectedArticle, doc: BodyDoc, final: dict, matches: list[Match],
+                  ko_text: str) -> Draft:
+        flags = [Flag(**f) for f in final["flagged"]]
+        items, mapping = self._confirm_items(flags, matches, ko_text)
+        en_doc = BodyDoc(doc.render(final["segments"]))
+        en_doc.mark_terms(mapping)
+        body_en = en_doc.render({})
+        title_en = final["title"]
+        marked, hits = mark_in_text(title_en, mapping)
+        if hits:
+            title_en = marked  # 표시가 있을 때만 HTML
+
+        plain_en = " ".join([final["title"], plain_text(body_en)])
+        for m in missing_official_names(matches, plain_en):
+            if not any(i.term_ko == m.ko for i in items):
+                items.append(ConfirmItem(id=f"c{len(items) + 1}", term_ko=m.ko, reason="model_generated",
+                                         candidates=[m.en]))
+        captions = en_doc.captions()
+        photos = [p.model_copy(update={"caption_en": captions.get(p.photo_id) or None}) for p in article.photos]
+        return Draft(article_id=article.article_id, title_ko=article.title_ko, title_en=title_en,
+                     body_ko=article.body_html, body_en=body_en, photos=photos, confirm_items=items,
+                     glossary_source=self.glossary.source_file, updated_at=datetime.now(KST))
+
+    def _confirm_items(self, flags: list[Flag], matches: list[Match], ko_text: str):
+        items: list[ConfirmItem] = []
+        mapping: dict[str, str] = {}
+        seen: set[str] = set()
+
+        def add(term_ko, reason, candidates, tentative=None):
+            cid = f"c{len(items) + 1}"
+            items.append(ConfirmItem(id=cid, term_ko=term_ko, reason=reason, candidates=candidates))
+            if tentative:
+                mapping[tentative] = cid
+            seen.add(term_ko)
+
+        for f in flags:
+            if f.term_ko in seen or f.term_ko not in ko_text:  # 원문에 없는 용어는 모델의 착오
+                continue
+            entry = self.glossary.get(f.term_ko)
+            if entry and not entry.get("ambiguous"):
+                continue  # 용어표에 확정된 용어는 확인할 필요가 없다
+            if entry:
+                add(f.term_ko, "ambiguous", [entry["en"], *entry.get("alternatives", [])], f.tentative_en)
+            else:
+                add(f.term_ko, "not_in_glossary", [f.tentative_en], f.tentative_en)
+        for m in unique_terms(matches):  # 모델이 놓친 영문명 미확정 항목도 빠뜨리지 않는다
+            if m.ambiguous and m.ko not in seen:
+                add(m.ko, "ambiguous", [m.en, *m.alternatives])
+        return items, mapping
+
+
+def _merge(results: list[BatchResult], model: str) -> dict:
+    segments: dict[str, str] = {}
+    flagged: dict[str, str] = {}
+    notes: list[str] = []
+    for r in results:
+        segments.update(r.segments)
+        for f in r.flagged:
+            flagged.setdefault(f.term_ko, f.tentative_en)
+        notes += r.notes
+    return {"title": results[0].title, "segments": segments,
+            "flagged": [{"term_ko": k, "tentative_en": v} for k, v in flagged.items()],
+            "notes": notes, "model": model}

@@ -64,8 +64,8 @@ def get_settings() -> Settings:
         wp_base_url=os.getenv("WP_BASE_URL", "http://localhost:8080").rstrip("/"),
         wp_user=os.getenv("WP_USER", ""),
         wp_app_password=os.getenv("WP_APP_PASSWORD", ""),
-        # 모델 버전은 미결정. 확정되면 .env.example 기본값과 함께 갱신한다.
-        claude_model=os.getenv("CLAUDE_MODEL", ""),
+        # Claude는 Sonnet 5.5로 확정(2026-12-03). OpenAI 모델은 키 발급 뒤 .env의 OPENAI_MODEL에 입력.
+        claude_model=os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5",
         openai_model=os.getenv("OPENAI_MODEL", ""),
         data_dir=_path("DATA_DIR", "data"),
         log_dir=_path("LOG_DIR", "logs"),

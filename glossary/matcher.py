@@ -1,0 +1,132 @@
+"""기사 본문에서 직제기구표 기관명을 찾는다.
+
+번역 프롬프트에 "이 기사에 나온 기관명과 공식 영문명"을 힌트로 넣고, 번역 결과가 공식 영문명을 지켰는지
+검사하는 데 쓴다. 용어표 파일(glossary.json)이 바뀌면(화면에서 갱신) 다음 호출부터 자동 반영된다.
+
+매칭 규칙
+- 긴 이름 우선: `인문대학행정팀`이 `인문대학`보다 먼저. 겹치는 짧은 이름은 버린다.
+- 앞 경계: 바로 앞 글자가 한글·영문·숫자면 불일치. (`서울대학교` 안의 `대학`을 잡지 않는다)
+- 뒤 경계: 바로 뒤가 한글이면 조사(`은/는/에서/으로` 등)나 `장`(팀장·처장)일 때만 일치.
+  (`대학원생`, `대학교`의 `대학원`·`대학`은 잡지 않는다)
+- 영문명이 둘 이상인 항목(ambiguous)은 확정하지 않고 표시해 돌려준다.
+"""
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+GLOSSARY_PATH = Path(__file__).resolve().parent / "glossary.json"
+
+# 긴 것부터 비교해야 하므로 길이 내림차순
+PARTICLES = sorted([
+    "에서는", "으로는", "에서도", "에서", "에게", "에는", "에도", "으로", "부터", "까지", "보다", "처럼", "이라", "이다",
+    "이며", "이고", "라는", "라고", "과의", "와의", "인", "은", "는", "이", "가", "을", "를", "의", "에", "와", "과",
+    "로", "도", "만", "께", "며", "고", "라", "장",
+], key=len, reverse=True)
+_WORDCHAR = re.compile(r"[0-9A-Za-z가-힣]")
+_HANGUL = re.compile(r"[가-힣]")
+
+
+@dataclass
+class Match:
+    ko: str
+    en: str
+    start: int
+    end: int
+    ambiguous: bool = False
+    alternatives: list[str] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)
+
+
+class Glossary:
+    """용어표. 파일이 바뀌면 다음 조회 때 다시 읽는다."""
+
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path else GLOSSARY_PATH
+        self._mtime = None
+        self._entries: dict[str, dict] = {}
+        self.meta: dict = {}
+
+    def _load(self) -> None:
+        mtime = self.path.stat().st_mtime_ns
+        if mtime == self._mtime:
+            return
+        data = json.loads(self.path.read_text(encoding="utf-8"))
+        self._entries = {e["ko"]: e for e in data["entries"]}
+        self.meta = data.get("meta", {})
+        self._terms = sorted(self._entries, key=len, reverse=True)
+        self._mtime = mtime
+
+    @property
+    def source_file(self) -> str | None:
+        self._load()
+        return self.meta.get("source_file")
+
+    def get(self, ko: str) -> dict | None:
+        self._load()
+        return self._entries.get(ko)
+
+    def find(self, text: str) -> list[Match]:
+        """text에서 용어를 모두 찾아 위치순으로 돌려준다."""
+        self._load()
+        candidates: list[Match] = []
+        for term in self._terms:
+            start = text.find(term)
+            while start != -1:
+                end = start + len(term)
+                if _boundary_ok(text, start, end):
+                    e = self._entries[term]
+                    candidates.append(Match(term, e["en"], start, end, bool(e.get("ambiguous")),
+                                            list(e.get("alternatives", [])), list(e.get("sources", []))))
+                start = text.find(term, start + 1)
+        # 긴 것 우선으로 겹치지 않게 고른다
+        accepted: list[Match] = []
+        for m in sorted(candidates, key=lambda m: (-(m.end - m.start), m.start)):
+            if all(m.end <= a.start or m.start >= a.end for a in accepted):
+                accepted.append(m)
+        return sorted(accepted, key=lambda m: m.start)
+
+
+def _boundary_ok(text: str, start: int, end: int) -> bool:
+    if start > 0 and _WORDCHAR.match(text[start - 1]):
+        return False
+    if end < len(text) and _HANGUL.match(text[end]):
+        rest = text[end:]
+        return any(rest.startswith(p) for p in PARTICLES)
+    return True
+
+
+def unique_terms(matches: list[Match]) -> list[Match]:
+    """같은 용어가 여러 번 나와도 한 번만 (처음 등장 순)."""
+    seen: set[str] = set()
+    out = []
+    for m in matches:
+        if m.ko not in seen:
+            seen.add(m.ko)
+            out.append(m)
+    return out
+
+
+def hint_lines(matches: list[Match]) -> list[str]:
+    """번역 프롬프트에 넣을 줄. 영문명이 확정되지 않은 항목은 그렇게 표시한다."""
+    lines = []
+    for m in unique_terms(matches):
+        if m.ambiguous:
+            alts = " / ".join([m.en, *m.alternatives])
+            lines.append(f"{m.ko} → (공식 영문명 미확정: {alts}) 확정하지 말고 담당자 확인 필요로 표시")
+        else:
+            lines.append(f"{m.ko} → {m.en}")
+    return lines
+
+
+def _norm_en(s: str) -> str:
+    return re.sub(r"\s+", " ", s.lower().replace("&", " and ")).strip()
+
+
+def missing_official_names(matches: list[Match], english_text: str) -> list[Match]:
+    """한글 본문에 있는 확정 용어의 공식 영문명이 영문 결과에 없는 경우를 돌려준다.
+
+    모델이 공식 명칭 대신 자기 표현으로 바꿨는지 잡아내는 안전장치다. (태그는 무시하고 대소문자도 무시)
+    """
+    plain = _norm_en(re.sub(r"<[^>]+>", " ", english_text))
+    return [m for m in unique_terms(matches) if not m.ambiguous and _norm_en(m.en) not in plain]
