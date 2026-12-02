@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# GY
+/평가기준.txt
+/직제기구표_20261007.xlsx
