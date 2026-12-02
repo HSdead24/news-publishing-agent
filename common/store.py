@@ -1,0 +1,169 @@
+"""SQLite 저장소 (표준 sqlite3).
+
+- articles       : 원문 기사 ID 기준 한 줄. 기간 검색과 정기 감시가 같은 기사를 발견해도 한 줄만 유지(중복 방지).
+- stage_results  : 기사별·단계별 결과. 실패한 단계부터 재시도하기 위해 성공 결과를 보관한다.
+- watch_state    : 게시판별 정기 감시 지점. 재시작해도 이어간다.
+- publish_log    : 게시 시도 이력 (article_id, version 단위).
+"""
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from .config import get_settings
+
+KST = timezone(timedelta(hours=9))
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS articles (
+    article_id    TEXT PRIMARY KEY,
+    url           TEXT NOT NULL,
+    board         TEXT NOT NULL,
+    published_date TEXT NOT NULL,
+    title_ko      TEXT NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'collected',
+    first_seen_at TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS stage_results (
+    article_id TEXT NOT NULL,
+    stage      TEXT NOT NULL,          -- detail | translate | proofread
+    ok         INTEGER NOT NULL,       -- 1 성공, 0 실패
+    payload    TEXT,                   -- JSON
+    error      TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (article_id, stage)
+);
+CREATE TABLE IF NOT EXISTS watch_state (
+    board           TEXT PRIMARY KEY,
+    baseline_at     TEXT NOT NULL,    -- 최초 실행 시각: 이후 게시된 기사부터 집계
+    last_success_at TEXT,
+    last_article_id TEXT
+);
+CREATE TABLE IF NOT EXISTS publish_log (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    article_id TEXT NOT NULL,
+    version    INTEGER NOT NULL,
+    status     TEXT NOT NULL,          -- success | failed | unknown
+    payload    TEXT,                   -- PublishResult JSON
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_publish_article ON publish_log (article_id, version);
+"""
+
+
+def now_kst() -> str:
+    return datetime.now(KST).isoformat(timespec="seconds")
+
+
+class Store:
+    def __init__(self, db_path: Path | None = None):
+        self.db_path = Path(db_path) if db_path else get_settings().db_path
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        with self._conn() as c:
+            c.executescript(SCHEMA)
+
+    @contextmanager
+    def _conn(self):
+        conn = sqlite3.connect(self.db_path, timeout=10)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")  # 웹앱·감시가 동시에 읽고 쓸 수 있게
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    # --- 기사 -------------------------------------------------
+    def upsert_article(self, article_id: str, url: str, board: str,
+                       published_date: str, title_ko: str) -> bool:
+        """기사를 저장한다. 처음 보는 기사면 True, 이미 있으면 False(기존 상태·발견 시각 유지)."""
+        now = now_kst()
+        with self._conn() as c:
+            cur = c.execute(
+                "INSERT OR IGNORE INTO articles "
+                "(article_id,url,board,published_date,title_ko,first_seen_at,updated_at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (article_id, url, board, published_date, title_ko, now, now),
+            )
+            return cur.rowcount == 1
+
+    def get_article(self, article_id: str) -> dict | None:
+        with self._conn() as c:
+            row = c.execute("SELECT * FROM articles WHERE article_id=?", (article_id,)).fetchone()
+            return dict(row) if row else None
+
+    def set_status(self, article_id: str, status: str) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE articles SET status=?, updated_at=? WHERE article_id=?",
+                      (status, now_kst(), article_id))
+
+    def list_articles(self, status: str | None = None) -> list[dict]:
+        sql, args = "SELECT * FROM articles", ()
+        if status:
+            sql, args = sql + " WHERE status=?", (status,)
+        with self._conn() as c:
+            return [dict(r) for r in c.execute(sql + " ORDER BY published_date DESC, article_id DESC", args)]
+
+    # --- 단계별 결과 ------------------------------------------
+    def save_stage(self, article_id: str, stage: str, payload: dict | None = None,
+                   error: str | None = None) -> None:
+        ok = 0 if error else 1
+        with self._conn() as c:
+            c.execute(
+                "INSERT INTO stage_results (article_id,stage,ok,payload,error,updated_at) "
+                "VALUES (?,?,?,?,?,?) "
+                "ON CONFLICT(article_id,stage) DO UPDATE SET "
+                "ok=excluded.ok, payload=COALESCE(excluded.payload, payload), "
+                "error=excluded.error, updated_at=excluded.updated_at",
+                (article_id, stage, ok,
+                 json.dumps(payload, ensure_ascii=False) if payload is not None else None,
+                 error, now_kst()),
+            )
+
+    def get_stage(self, article_id: str, stage: str) -> dict | None:
+        """성공한 단계의 payload를 돌려준다. 없거나 실패했으면 None → 그 단계부터 다시 한다."""
+        with self._conn() as c:
+            row = c.execute("SELECT * FROM stage_results WHERE article_id=? AND stage=? AND ok=1",
+                            (article_id, stage)).fetchone()
+        return json.loads(row["payload"]) if row and row["payload"] else None
+
+    # --- 정기 감시 지점 ---------------------------------------
+    def init_watch(self, board: str) -> str:
+        """게시판의 기준 시각을 처음 한 번만 기록하고 돌려준다."""
+        with self._conn() as c:
+            c.execute("INSERT OR IGNORE INTO watch_state (board,baseline_at) VALUES (?,?)",
+                      (board, now_kst()))
+            return c.execute("SELECT baseline_at FROM watch_state WHERE board=?", (board,)).fetchone()[0]
+
+    def mark_watch_success(self, board: str, last_article_id: str | None = None) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE watch_state SET last_success_at=?, "
+                      "last_article_id=COALESCE(?, last_article_id) WHERE board=?",
+                      (now_kst(), last_article_id, board))
+
+    def get_watch(self, board: str) -> dict | None:
+        with self._conn() as c:
+            row = c.execute("SELECT * FROM watch_state WHERE board=?", (board,)).fetchone()
+            return dict(row) if row else None
+
+    # --- 게시 이력 --------------------------------------------
+    def log_publish(self, article_id: str, version: int, status: str, payload: dict) -> None:
+        with self._conn() as c:
+            c.execute("INSERT INTO publish_log (article_id,version,status,payload,created_at) "
+                      "VALUES (?,?,?,?,?)",
+                      (article_id, version, status, json.dumps(payload, ensure_ascii=False), now_kst()))
+
+    def last_publish(self, article_id: str, version: int) -> dict | None:
+        with self._conn() as c:
+            row = c.execute("SELECT * FROM publish_log WHERE article_id=? AND version=? "
+                            "ORDER BY id DESC LIMIT 1", (article_id, version)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["payload"] = json.loads(d["payload"]) if d["payload"] else None
+        return d

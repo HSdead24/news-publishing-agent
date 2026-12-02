@@ -1,0 +1,93 @@
+"""공통 데이터 모델 (초안).
+
+DESIGN.md '공통 데이터와 처리 규칙'의 5개 접점을 옮긴 것이다.
+LSJ와 contracts/ 합의가 끝나면 필드 이름·필수 여부·값이 없을 때의 표현을 맞춰 수정한다.
+값이 없을 때는 일단 None(JSON null)로 통일한다.
+"""
+from datetime import date, datetime
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class Board(str, Enum):
+    NEWS = "news"          # 서강 뉴스
+    PEOPLE = "people"      # 서강 피플
+    RESEARCH = "research"  # 연구 성과
+
+
+class ArticleStatus(str, Enum):
+    """기사 처리 상태 (이름·전환 조건은 LSJ와 합의 필요)."""
+    COLLECTED = "collected"            # 목록에서 발견
+    DETAIL_FETCHED = "detail_fetched"  # 본문·사진 수집 완료
+    TRANSLATED = "translated"          # 1차 번역 완료
+    PROOFREAD = "proofread"            # 교정 완료 = 검토 대기
+    APPROVED = "approved"
+    PUBLISHED = "published"
+    PUBLISH_FAILED = "publish_failed"
+
+
+# 1. 기사 목록·신규 감지
+class ArticleSummary(BaseModel):
+    article_id: str                 # 원문 기사 ID (중복 판정 기준)
+    url: str
+    board: Board
+    published_date: date            # KST 기준 원문 게시일
+    title_ko: str
+    first_seen_at: datetime | None = None  # 정기 감시가 처음 발견한 시각
+
+
+# 2. 교정 초안 → 담당자 웹앱
+class Photo(BaseModel):
+    photo_id: str
+    source_url: str
+    local_path: str | None = None
+    position: int                   # 본문 내 순서
+    caption_ko: str | None = None   # 캡션 없음 = None
+    caption_en: str | None = None
+
+
+class ConfirmItem(BaseModel):
+    """담당자 확인이 필요한 명칭. AI가 임의로 확정하지 않는다."""
+    term_ko: str
+    reason: str                     # not_in_glossary | ambiguous | model_generated
+    candidates: list[str] = Field(default_factory=list)
+
+
+class Draft(BaseModel):
+    article_id: str
+    title_ko: str
+    title_en: str | None = None
+    body_ko: str
+    body_en: str | None = None      # 본문 형식(HTML/Markdown/블록)은 합의 후 확정
+    photos: list[Photo] = Field(default_factory=list)
+    confirm_items: list[ConfirmItem] = Field(default_factory=list)
+    glossary_source: str | None = None  # 번역에 쓴 용어표 파일명
+    updated_at: datetime | None = None
+
+
+# 3. 승인본 → WordPress
+class ApprovedArticle(BaseModel):
+    article_id: str
+    version: int                    # 재시도 식별: (article_id, version)
+    title: str
+    body: str
+    photos: list[Photo] = Field(default_factory=list)
+
+
+# 4. WordPress → 웹앱
+class PublishStatus(str, Enum):
+    SUCCESS = "success"
+    FAILED = "failed"
+    UNKNOWN = "unknown"             # 글 생성 결과 불명
+
+
+class PublishResult(BaseModel):
+    article_id: str
+    version: int
+    status: PublishStatus
+    post_id: int | None = None
+    post_url: str | None = None
+    media_ids: list[int] = Field(default_factory=list)  # 사진만 올라간 경우에도 채운다
+    failed_stage: str | None = None  # media_upload | create_post | verify ...
+    error: str | None = None
