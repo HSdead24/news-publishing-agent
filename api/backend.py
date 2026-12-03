@@ -80,6 +80,17 @@ def check_acknowledgeable(publish: dict | None, publish_id: int) -> None:
         raise ValueError("그사이 게시 기록이 바뀌었습니다. 목록을 새로고침해 확인해 주세요.")
 
 
+def mark_official_names(draft: Draft, svc: Services) -> Draft:
+    """확인 항목 중 직제기구표에 있는 이름을 표시한다. 화면은 이 이름을 '확인된 명칭'에 저장하지 않는다.
+    용어표는 바뀔 수 있어 초안에 저장하지 않고 내줄 때마다 확인한다."""
+    try:
+        items = [i.model_copy(update={"official_en": svc.confirmed.official_en(i.term_ko)}) for i in draft.confirm_items]
+    except GlossaryError as e:  # 용어표가 손상돼도 초안은 볼 수 있어야 한다
+        log.warning("공식 명칭 여부를 확인하지 못했습니다: %s", e)
+        return draft
+    return draft.model_copy(update={"confirm_items": items})
+
+
 # ═════════════════════════════════════════════════════════════════════
 class LiveBackend:
     mode = "live"
@@ -145,7 +156,7 @@ class LiveBackend:
         payload = self.svc.store.get_stage(article_id, "draft")
         if payload is None:
             raise NotFound("아직 초안이 없습니다. 번역을 먼저 시작하세요.")
-        return Draft.model_validate(payload)
+        return mark_official_names(Draft.model_validate(payload), self.svc)
 
     def publish(self, approved: ApprovedArticle, scenario: str | None) -> PublishResult:
         return self.svc.publisher_factory().publish(approved)
@@ -306,7 +317,7 @@ class SampleBackend:
     def draft(self, article_id):
         if article_id not in self._drafts:
             raise NotFound("아직 초안이 없습니다. 번역을 먼저 시작하세요. (샘플 모드: 551968은 처음부터 초안이 있음)")
-        return Draft.model_validate(sample.draft(article_id))
+        return mark_official_names(Draft.model_validate(sample.draft(article_id)), self.svc)
 
     def publish(self, approved, scenario):
         scenario = scenario if scenario in sample.SAMPLE_PUBLISH_SCENARIOS else "success"

@@ -168,7 +168,9 @@ export async function review(container, id, signal, fromProgress = false) {
     rememberDraft(draft);
     const originalTitle = cleanHtml(draft.title_en);
     const originalBody = cleanHtml(draft.body_en);
-    const base = JSON.stringify([draft.updated_at, originalTitle.innerHTML, originalBody.innerHTML, draft.confirm_items]);
+    // official_en은 내용이 아니라 안내용이라 빼고 비교한다 (용어표를 바꿔도 저장한 편집이 사라지지 않게)
+    const base = JSON.stringify([draft.updated_at, originalTitle.innerHTML, originalBody.innerHTML,
+      draft.confirm_items.map(({ official_en: _, ...item }) => item)]);
     const current = recordFor(id);
     edit = current.edited?.base === base ? current.edited : {
       base, title: originalTitle.innerHTML, body: originalBody.innerHTML, items: draft.confirm_items,
@@ -263,21 +265,36 @@ export async function review(container, id, signal, fromProgress = false) {
       if (['insertParagraph', 'insertLineBreak'].includes(event.inputType)) event.preventDefault();
     });
 
+    const officialName = (item) => draft.confirm_items.find((entry) => entry.id === item.id)?.official_en;
+    const isLocated = (item) => [originalTitle, originalBody].some((part) =>
+      [...part.querySelectorAll('mark[data-confirm-id]')].some((mark) => mark.dataset.confirmId === item.id));
+
     function showItems() {
       confirmation.innerHTML = edit.items.length ? edit.items.map((item) => {
         const source = httpUrl(item.source_url);
         const marks = [
           ...title.querySelectorAll('mark[data-confirm-id]'), ...body.querySelectorAll('mark[data-confirm-id]'),
         ].filter((mark) => mark.dataset.confirmId === item.id);
+        const official = officialName(item);
+        const located = isLocated(item);
+        // 본문에 위치 표시가 없는 직제기구표 이름은 입력값이 쓰일 곳이 없어 입력칸을 두지 않는다
+        const needsInput = located || !official;
+        const notes = [
+          !located && `본문에 표시된 위치가 없습니다. ${official ? `공식 영문명(${e(official)})` : '다른 영문명'}을 쓰려면 위 본문을 직접 고친 뒤 확정해 주세요.`,
+          official && '직제기구표에 있는 이름이라 이 기사에만 적용합니다. 공식 명칭이 바뀌었다면 <a href="#/glossary">용어 관리</a>에서 갱신해 주세요.',
+        ].filter(Boolean);
         return `<form data-confirm-id="${e(item.id)}" class="confirm-form">
           <div><strong>${e(item.term_ko)}</strong><p>${e(item.label)}</p>
           ${source ? `<a href="${e(source)}" target="_blank" rel="noopener noreferrer">출처 보기 ↗</a>` : ''}</div>
-          <div class="confirm-controls"><label>확정 영문명<input name="en" required maxlength="300"
+          <div class="confirm-controls">${needsInput ? `<label>확정 영문명<input name="en" required maxlength="300"
             value="${e(marks[0]?.textContent || item.candidates?.[0] || '')}"></label>
           ${item.candidates?.length ? `<div class="candidates">${item.candidates.map((candidate) =>
-            `<button type="button" class="chip" data-candidate="${e(candidate)}">${e(candidate)}</button>`).join('')}</div>` : ''}
+            `<button type="button" class="chip" data-candidate="${e(candidate)}">${e(candidate)}</button>`).join('')}</div>` : ''}` : ''}
+          ${notes.map((note) => `<p class="confirm-note">${note}</p>`).join('')}
           </div>
-          <button type="button" class="secondary locate">위치 보기</button><button type="submit">확정</button></form>`;
+          ${located ? '<button type="button" class="secondary locate">위치 보기</button>' : ''}
+          ${official ? '<button type="submit">확정</button>'
+            : '<button type="submit" class="secondary" value="article">이 기사만 확정</button><button type="submit" value="save">저장하고 확정</button>'}</form>`;
       }).join('') : '<p class="muted">확인할 명칭이 없습니다.</p>';
 
       for (const form of confirmation.querySelectorAll('form')) {
@@ -285,7 +302,7 @@ export async function review(container, id, signal, fromProgress = false) {
         const input = form.elements.en;
         const marks = () => [...container.querySelectorAll('#draft-title mark, #draft-body mark')]
           .filter((mark) => mark.dataset.confirmId === idToResolve);
-        form.querySelector('.locate').onclick = () => {
+        form.querySelector('.locate')?.addEventListener('click', () => {
           const first = marks()[0];
           if (!first) return;
           first.scrollIntoView({ block: 'center' });
@@ -293,25 +310,27 @@ export async function review(container, id, signal, fromProgress = false) {
           range.selectNodeContents(first);
           window.getSelection()?.removeAllRanges();
           window.getSelection()?.addRange(range);
-        };
+        });
         for (const candidate of form.querySelectorAll('[data-candidate]')) {
           candidate.onclick = () => { input.value = candidate.dataset.candidate; input.focus(); };
         }
         form.onsubmit = async (event) => {
           event.preventDefault();
           const item = edit.items.find((entry) => entry.id === idToResolve);
-          const en = input.value.trim();
+          const en = input?.value.trim() ?? '';
           if (busy || !item) return;
-          if (!en) {
+          // Enter로 보내면 첫 버튼(이 기사만)이 눌린다. 저장은 '저장하고 확정'을 눌렀을 때만 한다.
+          const save = event.submitter?.value === 'save';
+          if (input && !en) {
             report(feedback, '확정 영문명을 입력해 주세요.', true);
             return;
           }
           busy = true;
-          const confirmButton = form.querySelector('[type="submit"]');
-          confirmButton.disabled = true;
+          const buttons = [...form.querySelectorAll('[type="submit"]')];
+          buttons.forEach((button) => { button.disabled = true; });
           try {
             snapshot();
-            const confirmed = await confirmTerm({ term_ko: item.term_ko, en, article_id: id }, signal);
+            const confirmed = save ? await confirmTerm({ term_ko: item.term_ko, en, article_id: id }, signal) : { en };
             if (!confirmed || signal.aborted) return;
             const previousTitle = title.innerHTML;
             const previousBody = body.innerHTML;
@@ -327,12 +346,13 @@ export async function review(container, id, signal, fromProgress = false) {
             }
             cleanupEditor();
             showItems();
-            report(feedback, confirmed.kept ? `${item.term_ko}의 기존 영문명을 적용했습니다.` : `${item.term_ko}의 영문명을 저장했습니다.`);
+            report(feedback, !save ? `${item.term_ko} 항목을 이 기사에서 확정했습니다.`
+              : confirmed.kept ? `${item.term_ko}의 기존 영문명을 적용했습니다.` : `${item.term_ko}의 영문명을 저장했습니다.`);
           } catch (error) {
             if (!signal.aborted) report(feedback, messageOf(error), true);
           } finally {
             busy = false;
-            confirmButton.disabled = false;
+            buttons.forEach((button) => { button.disabled = false; });
           }
         };
       }

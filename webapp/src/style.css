@@ -199,6 +199,7 @@ mark { background: #ffe6a2; color: #3a2b0c; border-radius: 2px; }
 .chip { background: #f8f0f3; color: var(--accent); min-height: 28px; padding-inline: 8px; white-space: normal; }
 .chip:hover { color: white; }
 .confirm-form > button { margin-top: 22px; }
+.confirm-form .confirm-note { margin: 6px 0 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: end; justify-content: end; gap: 8px; margin-top: 16px; }
 .actions .feedback { margin-right: auto; flex: 1 1 240px; }
 .sample-control { display: inline-flex; flex-direction: column; gap: 4px; vertical-align: bottom; color: var(--muted); }

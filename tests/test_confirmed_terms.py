@@ -132,6 +132,20 @@ def test_api_refuses_official_names_with_a_readable_message(live):
     assert "직제기구표" in r.json()["error"]["message"] and "Office of Public Affairs" in r.json()["error"]["message"]
 
 
+def test_draft_marks_names_that_are_in_the_official_table(live):
+    live.site.add(551959, "20261201111619", 143, "뉴스 기사")
+    wait_job(live.client, live.client.post("/articles/551959/translate").json()["job_id"])
+    draft = live.store.get_stage("551959", "draft")
+    draft["confirm_items"] = [
+        {"id": f"c{i}", "term_ko": term, "reason": "model_generated", "candidates": [], "label": ""}
+        for i, term in enumerate(("발전홍보팀", "대학원", "한국법학교수회"), 1)]
+    live.store.save_stage("551959", "draft", draft)
+    items = live.client.get("/articles/551959/draft").json()["confirm_items"]
+    # 영문명이 둘 이상인 '대학원'은 담당자가 정해 저장할 수 있는 이름이다
+    assert [i["official_en"] for i in items] == ["Office of Public Affairs", None, None]
+    assert "official_en" not in live.store.get_stage("551959", "draft")["confirm_items"][0]
+
+
 def test_api_saved_name_reaches_the_next_translation_as_a_hint(live):
     live.site.add(551959, "20261201111619", 143, "뉴스 기사")
     live.client.post("/confirmed-terms", json={"term_ko": "K-MOOC", "en": "K-MOOC (Korean Massive Open Online Course)"})
