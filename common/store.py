@@ -8,7 +8,7 @@
 import json
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from .config import get_settings
@@ -115,7 +115,7 @@ class Store:
                       (status, now_kst(), article_id))
 
     def list_articles(self, status: str | None = None, source: str | None = None,
-                      limit: int | None = None) -> list[dict]:
+                      limit: int | None = None, seen_on: date | None = None) -> list[dict]:
         where, args = [], []
         if status:
             where.append("status=?")
@@ -123,6 +123,10 @@ class Store:
         if source:
             where.append("source=?")
             args.append(source)
+        if seen_on is not None:
+            start = datetime.combine(seen_on, time.min, KST)
+            where.append("first_seen_at >= ? AND first_seen_at < ?")
+            args.extend((start.isoformat(), (start + timedelta(days=1)).isoformat()))
         sql = "SELECT * FROM articles" + (" WHERE " + " AND ".join(where) if where else "")
         sql += " ORDER BY published_date DESC, article_id DESC" + (f" LIMIT {int(limit)}" if limit else "")
         with self._conn() as c:

@@ -222,6 +222,12 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+/local-context/
+/AGENTS.md
+
+# macOS
+.DS_Store
+
 # GY Local File
 /GYdocument
 

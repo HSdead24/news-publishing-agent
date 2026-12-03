@@ -1,0 +1,14 @@
+{
+  "name": "sogang-editorial-float",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "node start.cjs",
+    "package-desktop": "node package-desktop.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "45.6.0"
+  }
+}

@@ -19,6 +19,7 @@ from common.config import ConfigError, Settings, get_settings
 from common.logging import get_logger, setup_logging
 from common.models import ApprovedArticle, Board, Draft, PublishResult
 from glossary.build import GlossaryError
+from glossary.people_manager import MAX_PEOPLE_UPLOAD, PeopleManager
 from publisher.client import PublishError
 from translation.base import TranslateError
 
@@ -61,6 +62,7 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
         raise ValueError(f"API_MODE는 live 또는 sample이어야 합니다. (현재 값: {s.api_mode!r})")
     svc = services or Services.build(s)
     backend = SampleBackend(svc) if s.api_mode == "sample" else LiveBackend(svc)
+    people = PeopleManager(s.data_dir, sample=s.api_mode == "sample")
     stop = threading.Event()
 
     @asynccontextmanager
@@ -127,8 +129,13 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
                 "warning": "샘플 모드: 실제 수집·번역·게시를 하지 않고 샘플을 돌려줍니다." if backend.mode == "sample" else None,
                 "glossary": {"source_file": g["source_file"], "entries": g["entries"], "generated_at": g["generated_at"],
                              "error": g.get("error")},
-                "keys": {"anthropic": bool(s.anthropic_api_key), "openai": bool(s.openai_api_key and s.openai_model),
-                         "gemini": bool(s.gemini_api_key), "wordpress": bool(s.wp_user and s.wp_app_password)},
+                "keys": {"translate": bool(s.translate_key), "proofread": bool(s.proofread_key),
+                         "anthropic": bool(s.anthropic_api_key or (s.translate_provider == "anthropic" and s.translate_key)),
+                         "openai": bool(s.openai_model and (s.openai_api_key or
+                                        (s.proofread_provider == "openai" and s.proofread_key))),
+                         "gemini": bool(s.gemini_api_key or (s.translate_provider == "gemini" and s.translate_key) or
+                                        (s.proofread_provider == "gemini" and s.proofread_key)),
+                         "wordpress": bool(s.wp_user and s.wp_app_password)},
                 "providers": {"translate": s.translate_provider, "proofread": s.proofread_provider}}
 
     # --- 기사 --------------------------------------------------
@@ -196,8 +203,9 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
         return backend.watch_status()
 
     @app.get("/watch/new", tags=["정기 감시"], summary="감시가 새로 발견했고 아직 번역 대상으로 선택되지 않은 기사")
-    def watch_new(limit: int = Query(50, ge=1, le=200)):
-        items = backend.watch_new(limit)
+    def watch_new(limit: int = Query(50, ge=1, le=200),
+                  today: bool = Query(False, description="한국 시각 기준 오늘 발견한 기사만")):
+        items = backend.watch_new(limit, today=today)
         return {"count": len(items), "articles": items}
 
     @app.post("/watch/run", tags=["정기 감시"], summary="지금 한 번 확인")
@@ -235,6 +243,19 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     def glossary_rollback(body: dict):
         """본문: `{"history_id": "..."}`. 되돌리기 전 상태도 이력에 보관되어 다시 되돌릴 수 있습니다."""
         return backend.glossary_rollback(str(body.get("history_id", "")))
+
+    # --- 인명 표기표 ------------------------------------------------
+    @app.get("/people", tags=["인명 표기표"], summary="현재 인명 표기표")
+    def current_people():
+        return people.current()
+
+    @app.post("/people/preview", tags=["인명 표기표"], summary="인명 표기표 전체 교체 내용 미리보기")
+    def preview_people(file: UploadFile = File(..., description="인명 표기표 .xlsx 파일")):
+        return people.preview(file.file.read(MAX_PEOPLE_UPLOAD + 1), file.filename or "인명 표기표.xlsx")
+
+    @app.post("/people/apply", tags=["인명 표기표"], summary="미리 본 인명 표기표 적용")
+    def apply_people(body: dict):
+        return people.apply(str(body.get("upload_id", "")))
 
     # --- 담당자가 확인한 명칭 ------------------------------------
     @app.get("/confirmed-terms", tags=["확인된 명칭"], summary="담당자가 확인해 저장한 명칭 목록")

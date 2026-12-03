@@ -6,7 +6,8 @@ from logging.handlers import RotatingFileHandler
 
 from .config import get_settings
 
-SECRET_ENV_NAMES = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "WP_APP_PASSWORD")
+SECRET_ENV_NAMES = ("TRANSLATE_API_KEY", "PROOFREAD_API_KEY", "ANTHROPIC_API_KEY",
+                    "OPENAI_API_KEY", "GEMINI_API_KEY", "WP_APP_PASSWORD")
 # 환경변수에 없어도 키처럼 보이는 문자열은 가린다
 KEY_PATTERN = re.compile(r"\b(sk-[A-Za-z0-9_\-]{8,}|AIza[A-Za-z0-9_\-]{10,}|Bearer\s+[A-Za-z0-9._\-]{8,})")
 FORMAT = "%(asctime)s %(levelname)-7s [%(name)s] %(message)s"

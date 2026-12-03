@@ -4,11 +4,13 @@ import threading
 import time
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
 from api.jobs import JobManager
 from api.main import create_app
@@ -21,6 +23,7 @@ from common.models import Draft, PublishResult
 from common.store import Store
 from glossary.manager import GlossaryManager
 from glossary.matcher import Glossary
+from glossary.people_manager import HEADERS
 from publisher.client import WordPressClient
 from publisher.service import Publisher
 from tests.test_collector_service import FakeSite
@@ -63,6 +66,45 @@ def test_sample_mode_is_marked_on_every_response(sample_client):
 def test_invalid_mode_is_refused(tmp_path):
     with pytest.raises(ValueError, match="API_MODE"):
         create_app(settings=replace(get_settings(), api_mode="demo", data_dir=tmp_path))
+
+
+def _people_upload(client, rows):
+    book = Workbook()
+    book.active.append(HEADERS)
+    for row in rows:
+        book.active.append(row)
+    content = BytesIO()
+    book.save(content)
+    book.close()
+    return client.post("/people/preview", files={"file": ("인명.xlsx", content.getvalue())})
+
+
+def test_people_preview_replaces_active_table_persistently(tmp_path):
+    settings = replace(get_settings(), api_mode="live", watch_enabled=False, data_dir=tmp_path)
+    source = "https://example.org/names"
+    rows = [("홍길동", "Hong Gil-dong", "교수", source), ("홍길동", "Hong Kil-dong", "총장", source)]
+    with TestClient(create_app(settings=settings)) as client:
+        original = client.get("/people").json()
+        assert original["entries"] > 0
+        duplicate = _people_upload(client, [rows[0], rows[0]])
+        assert duplicate.status_code == 422 and "중복" in duplicate.json()["error"]["message"]
+        first = _people_upload(client, rows).json()
+        preview = _people_upload(client, rows).json()
+        assert client.get("/people").json() == original
+        assert len(preview["added"]) == 2 and preview["removed"] == original["items"]
+        assert client.post("/people/apply", json={"upload_id": first["upload_id"]}).status_code == 422
+        result = client.post("/people/apply", json={"upload_id": preview["upload_id"]}).json()
+        assert result["source_file"] == "인명.xlsx" and result["entries"] == 2
+    with TestClient(create_app(settings=settings)) as client:
+        assert client.get("/people").json() == result
+        assert client.post("/people/apply", json={"upload_id": preview["upload_id"]}).json() == result
+        names = TranslationPipeline(FakeTranslator(), settings=settings).people
+        text = "홍길동 총장과 홍길동 교수는 참석했다. 홍길동 연구원은 불참했다."
+        assert [entry.en for entry in names.find(text)] == ["Hong Kil-dong", "Hong Gil-dong"]
+        assert names.find("심종혁 총장은 참석했다.") == []
+        assert len(names.hints(text)) == 2
+    with TestClient(create_app(settings=replace(settings, api_mode="sample"))) as client:
+        assert client.get("/people").json() == original
 
 
 def test_sample_article_list_filters_by_date_and_board(sample_client):
@@ -251,6 +293,33 @@ def test_live_translate_without_keys_fails_the_job_with_instructions(live):
     live.pipeline_error = ConfigError("필수 설정이 비어 있습니다.\n- ANTHROPIC_API_KEY: Claude API 키입니다.")
     job = wait_job(live.client, live.client.post("/articles/551959/translate").json()["job_id"])
     assert job["status"] == "failed" and job["error"]["kind"] == "config" and "ANTHROPIC_API_KEY" in job["error"]["message"]
+
+
+def test_watch_today_filters_by_kst_discovery_before_applying_limit(live, monkeypatch):
+    class FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 3, 16, 0, tzinfo=KST).astimezone(tz)
+
+    monkeypatch.setattr("api.backend.datetime", FixedDateTime)
+    for article_id, found_at in (
+        ("91", "2026-12-02T23:59:59+09:00"),
+        ("89", "2026-12-03T00:00:00+09:00"),
+        ("90", "2026-12-03T23:59:59+09:00"),
+        ("88", "2026-12-04T00:00:00+09:00"),
+    ):
+        monkeypatch.setattr("common.store.now_kst", lambda found_at=found_at: found_at)
+        live.store.upsert_article(article_id, "https://example.org/article", "news", "2026-12-02", article_id,
+                                  source="watch")
+
+    def find_ids(**params):
+        response = live.client.get("/watch/new", params=params)
+        assert response.status_code == 200
+        return [article["article_id"] for article in response.json()["articles"]]
+
+    assert find_ids() == ["91", "90", "89", "88"]
+    assert find_ids(today=True) == ["90", "89"]
+    assert find_ids(today=True, limit=1) == ["90"]
 
 
 def test_live_watch_flow_and_counters(live):

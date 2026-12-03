@@ -14,6 +14,8 @@ load_dotenv(BASE_DIR / ".env")
 
 # 항목 → 안내 문구 (누락 시 담당자에게 그대로 보여 줄 수 있는 설명)
 HINTS = {
+    "TRANSLATE_API_KEY": "TRANSLATE_PROVIDER에 해당하는 API 키를 .env에 입력하세요.",
+    "PROOFREAD_API_KEY": "PROOFREAD_PROVIDER에 해당하는 API 키를 .env에 입력하세요.",
     "ANTHROPIC_API_KEY": "Claude API 키입니다. .env의 ANTHROPIC_API_KEY에 입력하세요.",
     "OPENAI_API_KEY": "OpenAI(ChatGPT) API 키입니다. .env의 OPENAI_API_KEY에 입력하세요.",
     "GEMINI_API_KEY": "Google Gemini API 키입니다. .env의 GEMINI_API_KEY에 입력하세요. (Google AI Studio에서 발급)",
@@ -54,6 +56,18 @@ class Settings:
     proofread_provider: str = "openai"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    translate_api_key: str = ""
+    proofread_api_key: str = ""
+
+    @property
+    def translate_key(self) -> str:
+        fallback = {"anthropic": self.anthropic_api_key, "gemini": self.gemini_api_key}
+        return self.translate_api_key.strip() or fallback.get(self.translate_provider, "")
+
+    @property
+    def proofread_key(self) -> str:
+        fallback = {"openai": self.openai_api_key, "gemini": self.gemini_api_key}
+        return self.proofread_api_key.strip() or fallback.get(self.proofread_provider, "")
 
     @property
     def db_path(self) -> Path:
@@ -110,10 +124,14 @@ def _build_settings() -> Settings:
         proofread_provider=(os.getenv("PROOFREAD_PROVIDER") or "openai").strip().lower(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", ""),
         gemini_model=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash",
+        translate_api_key=os.getenv("TRANSLATE_API_KEY", ""),
+        proofread_api_key=os.getenv("PROOFREAD_API_KEY", ""),
     )
 
 
 _ENV_FIELDS = {
+    "TRANSLATE_API_KEY": "translate_key",
+    "PROOFREAD_API_KEY": "proofread_key",
     "ANTHROPIC_API_KEY": "anthropic_api_key",
     "OPENAI_API_KEY": "openai_api_key",
     "GEMINI_API_KEY": "gemini_api_key",

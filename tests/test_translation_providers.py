@@ -118,25 +118,49 @@ def settings(**kw):
 
 
 def test_default_providers_are_claude_and_chatgpt():
-    s = settings(translate_provider="anthropic", proofread_provider="openai", anthropic_api_key="", openai_api_key="")
-    with pytest.raises(ConfigError, match="ANTHROPIC_API_KEY"):
+    s = settings(translate_provider="anthropic", proofread_provider="openai", anthropic_api_key="", openai_api_key="",
+                 translate_api_key="", proofread_api_key="")
+    with pytest.raises(ConfigError, match="TRANSLATE_API_KEY"):
         make_translator(s)
-    with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
+    with pytest.raises(ConfigError, match="PROOFREAD_API_KEY"):
         make_proofreader(s)
 
 
 def test_gemini_providers_need_only_the_gemini_key():
-    s = settings(translate_provider="gemini", proofread_provider="gemini", gemini_api_key="")
-    with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
+    s = settings(translate_provider="gemini", proofread_provider="gemini", gemini_api_key="",
+                 translate_api_key="", proofread_api_key="")
+    with pytest.raises(ConfigError, match="TRANSLATE_API_KEY"):
         make_translator(s)
-    with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
+    with pytest.raises(ConfigError, match="PROOFREAD_API_KEY"):
         make_proofreader(s)
     s = settings(translate_provider="gemini", proofread_provider="gemini", gemini_api_key="x-test-key",
-                 gemini_model="gemini-2.5-flash")
+                 gemini_model="gemini-2.5-flash", translate_api_key="", proofread_api_key="")
     t, p = make_translator(s), make_proofreader(s)
     assert isinstance(t, Translator) and t.backend.label == "Gemini" and t.model == "gemini-2.5-flash"
     assert isinstance(p, Proofreader) and p.backend.label == "Gemini"
     assert str(t.backend.client.base_url).rstrip("/") == GEMINI_BASE_URL.rstrip("/")
+
+
+@pytest.mark.parametrize("new_keys, legacy_keys", [(True, False), (False, True), (True, True)])
+def test_role_keys_are_passed_explicitly_to_both_sdks(monkeypatch, new_keys, legacy_keys):
+    monkeypatch.setenv("TRANSLATE_PROVIDER", "anthropic")
+    monkeypatch.setenv("PROOFREAD_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_MODEL", "mock-model")
+    monkeypatch.setenv("TRANSLATE_API_KEY", "new-translate" if new_keys else "")
+    monkeypatch.setenv("PROOFREAD_API_KEY", "new-proofread" if new_keys else "")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "legacy-translate" if legacy_keys else "")
+    monkeypatch.setenv("OPENAI_API_KEY", "legacy-proofread" if legacy_keys else "")
+    s = get_settings()
+    prefix = "new" if new_keys else "legacy"
+    assert make_translator(s).backend.client.api_key == f"{prefix}-translate"
+    assert make_proofreader(s).backend.client.api_key == f"{prefix}-proofread"
+
+
+def test_gemini_can_use_separate_keys_for_each_role():
+    s = settings(translate_provider="gemini", proofread_provider="gemini", gemini_api_key="legacy",
+                 translate_api_key="gemini-translate", proofread_api_key="gemini-proofread")
+    assert make_translator(s).backend.client.api_key == "gemini-translate"
+    assert make_proofreader(s).backend.client.api_key == "gemini-proofread"
 
 
 def test_unknown_provider_is_a_clear_error():
