@@ -586,6 +586,49 @@ def test_sample_progress_and_acknowledge(sample_client):
     assert failed["state"] == "translate_failed" and failed["started_at"]
 
 
+def test_publishing_is_reported_until_the_request_finishes(live):
+    _search(live, "901")
+    _translate(live, "901")
+    gate, entered = threading.Event(), threading.Event()
+    real = live.svc.publisher_factory
+
+    class Slow:
+        def publish(self, approved):
+            entered.set()
+            assert gate.wait(5)
+            return real().publish(approved)
+
+    live.svc.publisher_factory = Slow
+    assert _listed(live)["901"]["publishing"] is False and _listed(live)["901"]["publish"] is None
+    results = []
+    thread = threading.Thread(target=lambda: results.append(_publish(live, "901")))
+    thread.start()
+    try:
+        assert entered.wait(5)
+        assert _progress(live)["901"]["state"] == "publishing"
+        assert _listed(live)["901"]["publishing"] is True
+        assert live.client.get("/articles/901").json()["publishing"] is True
+    finally:
+        gate.set()
+        thread.join(10)
+    assert results[0]["status"] == "success"
+    item = _progress(live)["901"]
+    assert item["state"] == "published" and item["publish"] == {"version": 1, "status": "success"}
+    assert live.client.get("/articles/901").json()["publishing"] is False
+
+
+def test_publishing_flag_is_cleared_when_publish_raises(live):
+    _search(live, "902")
+
+    class Broken:
+        def publish(self, approved):
+            raise ConfigError("WordPress 설정이 없습니다.")
+
+    live.svc.publisher_factory = Broken
+    _publish(live, "902")
+    assert live.client.get("/articles/902").json()["publishing"] is False
+
+
 # ═══ 작업 관리 ════════════════════════════════════════════════════
 def test_job_manager_does_not_start_duplicate_running_job():
     jm = JobManager()

@@ -4,7 +4,7 @@ import { progressHash } from '../progress/progress.js';
 import { confirmTerm } from '../glossary/confirmed-terms.js';
 import { escapeHtml as e, httpUrl, messageOf, report, setNavigationGuard } from '../ui.js';
 import { cleanHtml, linkPhotos, markStructure, photoStructure } from './html.js';
-import { lockArticle, recordFor, updateRecord } from './storage.js';
+import { lockArticle, recordFor, sendingArticles, updateRecord } from './storage.js';
 
 const steps = ['collect', 'translate', 'proofread', 'assemble'];
 const stepLabels = ['원문 수집', '번역', '교정', '초안 작성'];
@@ -78,7 +78,21 @@ export async function review(container, id, signal, fromProgress = false) {
   if (!initialDraft && !detailResponse) throw new Error('기사나 초안을 찾을 수 없습니다.');
 
   let draft = initialDraft;
-  const detail = detailResponse;
+  let detail = detailResponse;
+
+  // 게시 중에 다시 들어온 경우: 끝날 때까지 기다린 뒤 결과를 보여 준다 (임시 값을 '확인 필요'로 보이지 않게)
+  const publishing = () => sendingArticles.has(id) || !!detail?.publishing;
+  if (publishing()) {
+    container.innerHTML = `<a class="back-link" href="${fromProgress ? e(progressHash()) : '#/'}">← ${fromProgress ? '현재 진행상황' : '기사 검색'}</a>
+      <section class="panel progress-panel"><h1>게시 중입니다</h1>
+      <p class="feedback" role="status">WordPress에 올리고 있습니다. 끝나면 결과가 표시됩니다. 다른 화면으로 가도 게시는 계속됩니다.</p></section>`;
+    while (publishing()) {
+      await wait(1000);
+      if (signal.aborted) return;
+      detail = await request(path).catch(() => detail);
+      if (signal.aborted) return;
+    }
+  }
   const displayedResult = detail?.last_publish;
   let edit;
   let busy = false;
@@ -455,6 +469,7 @@ export async function review(container, id, signal, fromProgress = false) {
           const pending = { version: approved.version, status: 'unknown',
             error: '게시 결과가 아직 확인되지 않았습니다.' };
           updateRecord(id, { approved, result: pending });
+          sendingArticles.add(id);
           try {
             received = await request(`${path}/publish`, { method: 'POST', data: approved, scenario });
             if (received.version !== approved.version || received.article_id !== id) {
@@ -464,6 +479,8 @@ export async function review(container, id, signal, fromProgress = false) {
             pending.error = messageOf(error);
             updateRecord(id, { result: pending });
             throw error;
+          } finally {
+            sendingArticles.delete(id);
           }
           updateRecord(id, { result: received });
         });

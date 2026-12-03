@@ -5,6 +5,7 @@
 """
 import threading
 import time
+from collections import Counter
 from datetime import date, datetime
 
 from collector.parser import CONFIG_BY_BOARD
@@ -39,20 +40,28 @@ def translate_state(job: Job | None, status: str, saved_error: str | None = None
     return {"translate_state": None, "translate_error": None}
 
 
+def publish_state(publishing: bool, publish: dict | None) -> dict:
+    """화면이 브라우저의 임시 기록과 비교할 서버의 게시 상태: 진행 중인지, 마지막 시도의 버전과 결과."""
+    latest = {"version": publish["payload"].get("version"), "status": publish["status"]} if publish else None
+    return {"publishing": publishing, "publish": latest}
+
+
 def progress_item(row: dict, job: Job | None, draft_at: str | None, publish: dict | None,
-                  confirm_count: int | None) -> dict | None:
+                  confirm_count: int | None, publishing: bool = False) -> dict | None:
     """'현재 진행상황'의 한 줄. 번역을 시작한 적이 없으면 None.
 
-    state: queued | running | translate_failed | interrupted | review | publish_failed | publish_unknown | published
+    state: queued | running | translate_failed | interrupted | review | publishing | publish_failed | publish_unknown | published
     publish: {"id", "status", "payload"} (가장 최근 게시 시도)
     """
     started = row.get("translate_started_at")
     status = row.get("status", "collected")
-    if not (job or started or draft_at or publish or status in ("translated", "proofread", "published", "publish_failed")):
+    if not (publishing or job or started or draft_at or publish or status in ("translated", "proofread", "published", "publish_failed")):
         return None
     result = (publish or {}).get("payload") or {}
     message = None
-    if job and job.status in ("queued", "running"):
+    if publishing:
+        state = "publishing"
+    elif job and job.status in ("queued", "running"):
         state, message = job.status, job.message
     elif publish:
         state = {"success": "published", "unknown": "publish_unknown"}.get(publish["status"], "publish_failed")
@@ -70,7 +79,7 @@ def progress_item(row: dict, job: Job | None, draft_at: str | None, publish: dic
             "started_at": started or draft_at or row.get("updated_at"),
             "state": state, "message": message, "confirm_count": confirm_count,
             "post_url": result.get("post_url") if state == "published" else None,
-            "publish_id": (publish or {}).get("id")}
+            "publish_id": (publish or {}).get("id"), **publish_state(publishing, publish)}
 
 
 def check_acknowledgeable(publish: dict | None, publish_id: int) -> None:
@@ -97,11 +106,18 @@ class LiveBackend:
 
     def __init__(self, svc: Services):
         self.svc = svc
+        self._publishing: Counter[str] = Counter()  # 게시 요청을 처리 중인 기사 (서버 프로세스 하나 기준)
+        self._publishing_lock = threading.Lock()
+
+    def is_publishing(self, article_id: str) -> bool:
+        with self._publishing_lock:
+            return self._publishing[article_id] > 0
 
     def search(self, date_from: date, date_to: date, boards: list[Board] | None) -> list[dict]:
         found = self.svc.collector.search(date_from, date_to, boards)
         rows = {r["article_id"]: r for r in self.svc.store.list_articles()}
         counts = self.svc.store.draft_confirm_counts()
+        publishes = self.svc.store.latest_publishes()
         out = []
         for a in found:
             d = a.model_dump(mode="json")
@@ -111,6 +127,7 @@ class LiveBackend:
             d["confirm_count"] = counts.get(a.article_id)  # 초안이 없으면 null
             d.update(translate_state(self.svc.jobs.latest("translate", a.article_id), d["status"],
                                      row.get("translate_error")))
+            d.update(publish_state(self.is_publishing(a.article_id), publishes.get(a.article_id)))
             out.append(d)
         return out
 
@@ -126,7 +143,8 @@ class LiveBackend:
                 "has_draft": self.svc.store.get_stage(article_id, "draft") is not None,
                 "confirm_count": self.svc.store.draft_confirm_counts().get(article_id),
                 "translate_job": job.public() if job else None,
-                "last_publish": latest["payload"] if latest else None}
+                "last_publish": latest["payload"] if latest else None,
+                **publish_state(self.is_publishing(article_id), latest)}
 
     def start_translate(self, article_id: str, force: bool, skip_proofread: bool, scenario: str | None,
                         redo_proofread: bool = False) -> tuple[Job, bool]:
@@ -159,7 +177,14 @@ class LiveBackend:
         return mark_official_names(Draft.model_validate(payload), self.svc)
 
     def publish(self, approved: ApprovedArticle, scenario: str | None) -> PublishResult:
-        return self.svc.publisher_factory().publish(approved)
+        aid = approved.article_id
+        with self._publishing_lock:
+            self._publishing[aid] += 1
+        try:
+            return self.svc.publisher_factory().publish(approved)
+        finally:
+            with self._publishing_lock:
+                self._publishing[aid] -= 1
 
     def last_publish(self, article_id: str, version: int | None) -> PublishResult:
         row = self.svc.store.last_publish(article_id, version) if version else self.svc.store.latest_publish(article_id)
@@ -176,7 +201,8 @@ class LiveBackend:
         for row in rows:
             aid = row["article_id"]
             publish = publishes.get(aid)
-            item = progress_item(row, self.svc.jobs.latest("translate", aid), drafts.get(aid), publish, counts.get(aid))
+            item = progress_item(row, self.svc.jobs.latest("translate", aid), drafts.get(aid), publish, counts.get(aid),
+                                 self.is_publishing(aid))
             if not item or (item["state"] == "published" and publish
                             and row["acknowledged_publish_id"] == publish["id"]):
                 continue
@@ -275,6 +301,7 @@ class SampleBackend:
         wanted = {b.value for b in boards} if boards else None
         return [self._with_confirm(a)
                 | translate_state(self.svc.jobs.latest("translate", a["article_id"]), a.get("status", "collected"))
+                | publish_state(False, self._sample_publish(a["article_id"], a.get("status", "collected")))
                 for a in sample.article_list()
                 if date_from.isoformat() <= a["published_date"] <= date_to.isoformat()
                 and (wanted is None or a["board"] in wanted)]
@@ -293,7 +320,8 @@ class SampleBackend:
         item = self._with_confirm(item)
         return {**item, "source": "search", "updated_at": None, "has_draft": article_id in self._drafts,
                 "translate_job": job.public() if job else None,
-                "last_publish": self._publishes.get(article_id)}
+                "last_publish": self._publishes.get(article_id),
+                **publish_state(False, self._sample_publish(article_id, item.get("status", "collected")))}
 
     def start_translate(self, article_id, force, skip_proofread, scenario, redo_proofread=False):
         step = self.svc.settings.sample_step_seconds
@@ -332,7 +360,7 @@ class SampleBackend:
         if result:
             return {"id": self._publish_ids[article_id], "status": result["status"], "payload": result}
         if status == "published":  # 처음부터 게시된 것으로 보여 주는 샘플 기사
-            return {"id": 0, "status": "success", "payload": {}}
+            return {"id": 0, "status": "success", "payload": {"version": 1}}
         return None
 
     def progress(self):

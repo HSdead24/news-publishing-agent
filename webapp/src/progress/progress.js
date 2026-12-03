@@ -1,19 +1,19 @@
 import { request } from '../api/client.js';
-import { recordFor } from '../review/storage.js';
+import { publishState, recordFor } from '../review/storage.js';
 import { boards, escapeHtml as e, httpUrl, koreanTime, messageOf, report } from '../ui.js';
 
 const REFRESH_MS = 3000;
 const states = {
   queued: ['번역 대기', 'amber'], running: ['번역 중', 'amber'],
   translate_failed: ['번역 실패', 'red'], interrupted: ['번역 중단', 'red'],
-  review: ['승인 대기', 'blue'], publish_failed: ['게시 실패', 'red'],
+  review: ['승인 대기', 'blue'], publishing: ['게시 중', 'amber'], publish_failed: ['게시 실패', 'red'],
   publish_unknown: ['게시 결과 확인 필요', 'amber'], published: ['게시 완료', 'green'],
 };
 // [주소의 stage 값, 버튼 글자, 해당 상태, 비었을 때 안내]
 const groups = [
   ['', '전체', Object.keys(states), ''],
   ['translating', '번역 중', ['queued', 'running'], '번역 중인 기사가 없습니다.'],
-  ['review', '승인 대기', ['review'], '승인 대기 중인 기사가 없습니다.'],
+  ['review', '승인 대기', ['review', 'publishing'], '승인 대기 중인 기사가 없습니다.'],
   ['published', '게시 완료', ['published'], '확인할 게시 완료 기사가 없습니다.'],
   ['problem', '실패·확인 필요', ['translate_failed', 'interrupted', 'publish_failed', 'publish_unknown'], '실패했거나 확인이 필요한 기사가 없습니다.'],
 ];
@@ -25,21 +25,23 @@ export function progressHash() {
 }
 
 // 승인·확인 항목은 브라우저에도 저장되므로, 서버에 아직 없는 내용은 브라우저 기록으로 보탠다.
+// 게시 상태는 list.js와 같은 기준(publishState)을 쓴다.
 function withLocalRecord(item) {
   const record = recordFor(item.article_id);
-  const local = record.result?.status;
-  const state = item.state === 'review' && ['failed', 'unknown'].includes(local) ? `publish_${local}` : item.state;
+  const busy = ['queued', 'running'].includes(item.state);
+  const state = busy ? item.state
+    : publishState(item.article_id, { publishing: item.state === 'publishing', publish: item.publish }) ?? item.state;
   return {
     ...item,
     state,
-    message: state === item.state ? item.message : record.result.error,
+    message: state === item.state ? item.message : state === 'publishing' ? null : record.result?.error,
     confirm_count: record.edited?.items.length ?? item.confirm_count,
   };
 }
 
 function actions(item) {
   const open = (label) => `<a class="text-action" href="#/articles/${e(item.article_id)}?from=progress">${label} <span aria-hidden="true">→</span></a>`;
-  if (['queued', 'running'].includes(item.state)) return open('진행 보기');
+  if (['queued', 'running', 'publishing'].includes(item.state)) return open('진행 보기');
   if (item.state === 'review') return open('검토하기');
   if (['translate_failed', 'interrupted'].includes(item.state)) {
     return `<button type="button" class="secondary" data-action="retry">다시 시도</button>${open('기사 열기')}`;
@@ -144,8 +146,10 @@ export async function progressList(container, signal, query) {
       if (signal.aborted || sequence !== latest) return;
       report(status, messageOf(error), true);
     }
-    // 번역 중인 기사가 있을 때만 자동으로 갱신한다
-    if (articles?.some((item) => ['queued', 'running'].includes(item.state))) timer = setTimeout(load, REFRESH_MS);
+    // 번역 중이거나 게시 중인 기사가 있을 때만 자동으로 갱신한다
+    if (articles?.map(withLocalRecord).some((item) => ['queued', 'running', 'publishing'].includes(item.state))) {
+      timer = setTimeout(load, REFRESH_MS);
+    }
   }
 
   tbody.onclick = async (event) => {

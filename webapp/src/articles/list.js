@@ -1,5 +1,5 @@
 import { currentMode, request } from '../api/client.js';
-import { recordFor } from '../review/storage.js';
+import { publishState, recordFor } from '../review/storage.js';
 import { boards, escapeHtml as e, koreanDate, report, messageOf } from '../ui.js';
 
 const sampleDraftStatuses = new Map();
@@ -9,7 +9,7 @@ const statuses = {
   collected: ['수집 완료', 'neutral'], detail_fetched: ['본문 수집 완료', 'neutral'],
   translating: ['번역 중', 'amber'], translate_failed: ['번역 실패', 'red'],
   translated: ['1차 번역 완료', 'amber'], proofread: ['검토 대기', 'blue'],
-  approved: ['승인 완료', 'blue'], published: ['게시 완료', 'green'],
+  approved: ['승인 완료', 'blue'], publishing: ['게시 중', 'amber'], published: ['게시 완료', 'green'],
   publish_failed: ['게시 실패', 'red'], publish_unknown: ['게시 결과 확인 필요', 'amber'],
 };
 
@@ -18,7 +18,6 @@ const selectableStatuses = ['collected', 'detail_fetched', 'translate_failed'];
 
 function updateDisplay(article) {
   const record = recordFor(article.article_id);
-  const result = record.result;
   let articleStatus = article.status;
   if (currentMode() === 'sample' && ['collected', 'detail_fetched'].includes(articleStatus)) {
     articleStatus = sampleDraftStatuses.get(article.article_id)
@@ -28,11 +27,8 @@ function updateDisplay(article) {
     if (['queued', 'running'].includes(article.translate_state)) articleStatus = 'translating';
     else if (article.translate_state === 'failed') articleStatus = 'translate_failed';
   }
-  const status = result?.status === 'success' ? 'published'
-    : result?.status === 'failed' ? 'publish_failed'
-      : result?.status === 'unknown' ? 'publish_unknown'
-        : record.approved ? 'approved'
-          : articleStatus;
+  const status = publishState(article.article_id, article)
+    ?? (record.approved ? 'approved' : articleStatus);
   return {
     ...article,
     status,
@@ -44,7 +40,7 @@ function renderRows(items, selected, sending) {
   return items.map((item) => {
     const [label, color] = statuses[item.status] || statuses.collected;
     const selectable = selectableStatuses.includes(item.status);
-    const action = selectable ? '기사 열기' : item.status === 'translating' ? '진행 보기' : '검토하기';
+    const action = selectable ? '기사 열기' : ['translating', 'publishing'].includes(item.status) ? '진행 보기' : '검토하기';
     const reason = item.status === 'translate_failed' ? item.translate_error : '';
     return `<tr>
       <td class="select-cell"><input type="checkbox" value="${e(item.article_id)}" aria-label="${e(item.title_ko)} 선택"
@@ -126,6 +122,7 @@ export async function articleList(container, kind, signal, query) {
   const selected = new Set();
   let articles;
   let sending = false;
+  let publishTimer;
 
   function updateSelection() {
     const boxes = [...tbody.querySelectorAll('input[type=checkbox]')]
@@ -159,7 +156,28 @@ export async function articleList(container, kind, signal, query) {
     updateSelection();
     const empty = search && articles.length ? '선택한 처리 상태에 해당하는 기사가 없습니다.' : '표시할 기사가 없습니다.';
     report(status, items.length ? '' : empty);
+    watchPublishing();
   }
+
+  // 게시 중인 기사만 서버(내 서버)에 다시 물어 갱신한다. 서강대 홈페이지는 다시 검색하지 않는다.
+  function watchPublishing() {
+    clearTimeout(publishTimer);
+    const ids = articles.map(updateDisplay).filter((item) => item.status === 'publishing').map((item) => item.article_id);
+    if (!ids.length) return;
+    publishTimer = setTimeout(async () => {
+      await Promise.all(ids.map(async (id) => {
+        try {
+          const detail = await request(`/articles/${encodeURIComponent(id)}`);
+          const article = articles?.find((item) => item.article_id === id);
+          if (article) Object.assign(article, { status: detail.status, publishing: detail.publishing, publish: detail.publish });
+        } catch {
+          // 다음 차례에 다시 확인한다.
+        }
+      }));
+      show();
+    }, 2000);
+  }
+  signal.addEventListener('abort', () => clearTimeout(publishTimer), { once: true });
 
   tbody.onchange = (event) => {
     const box = event.target;
