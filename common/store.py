@@ -25,7 +25,10 @@ CREATE TABLE IF NOT EXISTS articles (
     status        TEXT NOT NULL DEFAULT 'collected',
     source        TEXT NOT NULL DEFAULT 'search',  -- 처음 발견한 경로: search(기간 검색) | watch(정기 감시) | fetch(직접 가져오기)
     first_seen_at TEXT NOT NULL,
-    updated_at    TEXT NOT NULL
+    updated_at    TEXT NOT NULL,
+    translate_started_at TEXT,          -- 담당자가 번역을 요청한 시각 (요청한 적 없으면 NULL)
+    translate_error      TEXT,          -- 마지막 번역 작업의 실패 안내 (다시 요청하면 지움)
+    acknowledged_publish_id INTEGER     -- 담당자가 '확인 완료'한 게시 이력(publish_log.id)
 );
 CREATE TABLE IF NOT EXISTS stage_results (
     article_id TEXT NOT NULL,
@@ -51,6 +54,13 @@ CREATE TABLE IF NOT EXISTS publish_log (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_publish_article ON publish_log (article_id, version);
+CREATE TABLE IF NOT EXISTS approved_articles (
+    article_id TEXT NOT NULL,
+    version    INTEGER NOT NULL,
+    payload    TEXT NOT NULL,          -- 게시 요청으로 받은 승인본(ApprovedArticle) JSON: '다시 게시'에 쓴다
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (article_id, version)
+);
 CREATE TABLE IF NOT EXISTS confirmed_terms (
     term_ko      TEXT PRIMARY KEY,     -- 담당자가 영문명을 확인한 명칭 (직제기구표와 별개)
     en           TEXT NOT NULL,
@@ -75,6 +85,10 @@ class Store:
             cols = {r["name"] for r in c.execute("PRAGMA table_info(articles)")}
             if "source" not in cols:  # 이전 버전 DB 이전(migration)
                 c.execute("ALTER TABLE articles ADD COLUMN source TEXT NOT NULL DEFAULT 'search'")
+            for name, kind in (("translate_started_at", "TEXT"), ("translate_error", "TEXT"),
+                               ("acknowledged_publish_id", "INTEGER")):
+                if name not in cols:
+                    c.execute(f"ALTER TABLE articles ADD COLUMN {name} {kind}")
 
     @contextmanager
     def _conn(self):
@@ -114,9 +128,40 @@ class Store:
             c.execute("UPDATE articles SET status=?, updated_at=? WHERE article_id=?",
                       (status, now_kst(), article_id))
 
+    def mark_translate_started(self, article_id: str, keep: bool = False) -> None:
+        """번역 요청 시각을 남기고 이전 실패 안내를 지운다. keep=True면 이미 남긴 시각은 바꾸지 않는다."""
+        value = "COALESCE(translate_started_at, ?)" if keep else "?"
+        with self._conn() as c:
+            c.execute(f"UPDATE articles SET translate_started_at={value}, translate_error=NULL WHERE article_id=?",
+                      (now_kst(), article_id))
+
+    def set_translate_error(self, article_id: str, message: str) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE articles SET translate_error=? WHERE article_id=?", (message, article_id))
+
+    def acknowledge_publish(self, article_id: str, publish_id: int) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE articles SET acknowledged_publish_id=? WHERE article_id=?", (publish_id, article_id))
+
+    def draft_times(self) -> dict[str, str]:
+        """초안이 있는 기사와 초안을 저장한 시각."""
+        with self._conn() as c:
+            return {r["article_id"]: r["updated_at"] for r in
+                    c.execute("SELECT article_id, updated_at FROM stage_results WHERE stage='draft' AND ok=1")}
+
+    def latest_publishes(self) -> dict[str, dict]:
+        """기사별 가장 최근 게시 시도."""
+        with self._conn() as c:
+            rows = c.execute("SELECT * FROM publish_log WHERE id IN "
+                             "(SELECT MAX(id) FROM publish_log GROUP BY article_id)").fetchall()
+        return {r["article_id"]: {**dict(r), "payload": json.loads(r["payload"]) if r["payload"] else {}} for r in rows}
+
     def list_articles(self, status: str | None = None, source: str | None = None,
-                      limit: int | None = None, seen_on: date | None = None) -> list[dict]:
+                      limit: int | None = None, seen_on: date | None = None,
+                      unrequested: bool = False) -> list[dict]:
         where, args = [], []
+        if unrequested:  # 번역을 요청한 적 없는 기사만
+            where.append("translate_started_at IS NULL")
         if status:
             where.append("status=?")
             args.append(status)
@@ -132,10 +177,12 @@ class Store:
         with self._conn() as c:
             return [dict(r) for r in c.execute(sql, args)]
 
-    def count_articles(self, status: str, source: str | None = None) -> int:
+    def count_articles(self, status: str, source: str | None = None, unrequested: bool = False) -> int:
         sql, args = "SELECT COUNT(*) FROM articles WHERE status=?", [status]
         if source:
             sql, args = sql + " AND source=?", args + [source]
+        if unrequested:
+            sql += " AND translate_started_at IS NULL"
         with self._conn() as c:
             return c.execute(sql, args).fetchone()[0]
 
@@ -206,6 +253,24 @@ class Store:
             c.execute("INSERT INTO publish_log (article_id,version,status,payload,created_at) "
                       "VALUES (?,?,?,?,?)",
                       (article_id, version, status, json.dumps(payload, ensure_ascii=False), now_kst()))
+
+    def save_approved(self, article_id: str, version: int, payload: dict) -> None:
+        with self._conn() as c:
+            c.execute("INSERT OR REPLACE INTO approved_articles (article_id,version,payload,created_at) VALUES (?,?,?,?)",
+                      (article_id, version, json.dumps(payload, ensure_ascii=False), now_kst()))
+
+    def get_approved(self, article_id: str, version: int) -> dict | None:
+        with self._conn() as c:
+            row = c.execute("SELECT payload FROM approved_articles WHERE article_id=? AND version=?",
+                            (article_id, version)).fetchone()
+        return json.loads(row["payload"]) if row else None
+
+    def latest_success(self, article_id: str) -> dict | None:
+        """마지막으로 성공한 게시의 PublishResult."""
+        with self._conn() as c:
+            row = c.execute("SELECT payload FROM publish_log WHERE article_id=? AND status='success' "
+                            "ORDER BY id DESC LIMIT 1", (article_id,)).fetchone()
+        return json.loads(row["payload"]) if row and row["payload"] else None
 
     def last_publish(self, article_id: str, version: int) -> dict | None:
         with self._conn() as c:

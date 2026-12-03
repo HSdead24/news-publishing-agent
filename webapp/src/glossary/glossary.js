@@ -28,6 +28,7 @@ export async function glossary(container, health, signal) {
       <p id="terms-status" class="feedback" role="status"></p><div id="confirmed-terms" hidden></div>
     </section>
     <section class="panel settings-card"><h2>부서명 용어표</h2>
+      <h3>현재 적용 중인 파일</h3>
       <div id="current-glossary" class="muted">현재 용어표를 확인하는 중입니다.</div>
       <form id="upload-glossary" class="inline-form">
         <label>직제기구표 (.xlsx)<input type="file" name="file" accept=".xlsx" required></label>

@@ -74,6 +74,7 @@ class ConfirmItem(BaseModel):
     candidates: list[str] = Field(default_factory=list)
     label: str = ""                 # 담당자에게 그대로 보여 줄 문장. 코드(reason)를 화면에 내지 않는다
     source_url: str | None = None   # 공식 영문명의 근거가 되는 주소(예: 서강대 캠퍼스 안내). 담당자가 눌러 확인한다
+    official_en: str | None = None  # 직제기구표에 확정 영문명이 있는 이름이면 그 값 (초안을 내줄 때 채움, 저장 대상 아님)
 
 
 class Draft(BaseModel):

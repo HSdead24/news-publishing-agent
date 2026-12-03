@@ -13,6 +13,8 @@ COMMON_RULES = f"""
 Rules
 1. Faithfulness: do not add, omit, or embellish information. Keep every number, date, unit, quotation and proper noun.
    The English title must translate the Korean `title` field only: never add names or details from the body to it.
+   Consistency: use one English rendering for the same name throughout the article, title included. This covers
+   awards, prizes, events and programmes as well as organizations.
 2. Official names: whenever the glossary below gives an English name for a Korean term AND the term refers to
    Sogang University's own unit, use that English name EXACTLY (same wording and capitalization). Never paraphrase it.
    If the same words refer to another institution's unit or are used generically (for example "전국 25개 법학전문대학원"
@@ -29,7 +31,7 @@ Rules
        you are not confident of their established official English name. Names you know well (for example Seoul
        National University, UC Berkeley, the Constitutional Court of Korea) are translated normally and NOT flagged.
    Do NOT flag: people, degrees, job titles or roles (for example 대의원 = delegate), places, events, titles of
-   publications, or generic words. Use one English rendering for the same name throughout the article.
+   publications, or generic words.
 4. {NAME_STYLE}
 5. Dates: render like "Tuesday, November 17" when a weekday is given. Keep the year as in the source.
 6. Inline HTML: segments may contain <strong>, <em>, <a href>, <br>, <sup>, <sub>. Keep these tags around the
@@ -75,7 +77,9 @@ def proofread_prompt(title_ko: str, title_en: str, pairs: list[tuple[Segment, st
     }
     return (f"{_glossary_block(hints)}\n\nReview and correct the English draft. Return the corrected title and every "
             f"segment, the segments you changed in `changes`, and the final flagged_terms (keep the draft's flags that "
-            f"still apply, fix tentative_en to match your final wording, and add any you find).\n\n"
+            f"still apply, fix tentative_en to match your final wording, and add any you find).\n"
+            f"Last step: compare `title.en` with your corrected segments. Every award, event or name that appears in "
+            f"both must be worded identically. If you changed such wording in a segment, change the title too.\n\n"
             f"<article>\n{json.dumps(payload, ensure_ascii=False)}\n</article>")
 
 

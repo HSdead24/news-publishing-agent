@@ -4,6 +4,7 @@ import { request } from './api/client.js';
 import { articleList } from './articles/list.js';
 import { review } from './review/review.js';
 import { glossary } from './glossary/glossary.js';
+import { progressList } from './progress/progress.js';
 import { showGuide } from './guide.js';
 import { confirmNavigation, escapeHtml as e, messageOf } from './ui.js';
 
@@ -18,7 +19,8 @@ function route() {
     history.replaceState(null, '', activeHash || location.pathname + location.search);
     return;
   }
-  if (location.hash === '#/review') history.replaceState(null, '', '#/?status=proofread');
+  // 플로팅 창의 '검토 대기' 주소. 날짜 제한 없이 승인 대기 기사를 보여 준다.
+  if (location.hash === '#/review') history.replaceState(null, '', '#/progress?stage=review');
   activeHash = location.hash;
   activeView?.abort();
   activeView = new AbortController();
@@ -28,10 +30,13 @@ function route() {
   const glossaryPage = path === '/glossary';
   const watchPage = path === '/watch';
   const guidePage = path === '/guide';
+  const progressPage = path === '/progress';
+  const fromProgress = !!article && new URLSearchParams(query).get('from') === 'progress';
 
   app.querySelectorAll('nav a').forEach((link) => {
-    const selected = link.hash === location.hash ||
-      (link.hash === '#/' && !glossaryPage && !watchPage && !guidePage);
+    const selected = link.hash === '#/progress' ? progressPage || fromProgress
+      : link.hash === '#/' ? !glossaryPage && !guidePage && !progressPage && !fromProgress
+        : link.hash === location.hash;
     if (selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
@@ -59,9 +64,10 @@ function route() {
     return;
   }
 
-  const view = article ? review(workspace, article[1], signal)
+  const view = article ? review(workspace, article[1], signal, fromProgress)
     : glossaryPage ? glossary(workspace, health, signal)
-      : articleList(workspace, watchPage ? 'watch' : 'search', signal, new URLSearchParams(query));
+      : progressPage ? progressList(workspace, signal, new URLSearchParams(query))
+        : articleList(workspace, watchPage ? 'watch' : 'search', signal, new URLSearchParams(query));
 
   Promise.resolve(view).catch((error) => {
     if (signal.aborted) return;
@@ -93,7 +99,7 @@ app.innerHTML = `
       <a href="#/" class="brand"><span class="brand-icon" aria-hidden="true">S</span>
         <span>기사 편집실<small>서강대학교</small></span></a>
       <nav aria-label="주 메뉴">
-        <a href="#/">기사 검색</a><a href="#/watch">신규 기사</a>
+        <a href="#/">기사 검색</a><a href="#/progress">현재 진행상황</a>
         <a href="#/glossary">용어 관리</a>
       </nav>
       <div class="topbar-tools">

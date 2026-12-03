@@ -96,6 +96,7 @@ p { line-height: 1.65; }
   margin-bottom: 22px;
 }
 .filters button { margin-left: auto; }
+.filters .dates button { margin-left: 0; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend, label { font-size: .87rem; font-weight: 650; }
 legend { margin-bottom: 8px; }
@@ -143,9 +144,28 @@ td:not(.article-title) { white-space: nowrap; }
 .feedback { font-size: .87rem; }
 .feedback:empty { display: none; }
 .table-panel .feedback { padding: 2px 23px 17px; margin: 0; }
+th.select-cell, td.select-cell { width: 1%; padding-right: 2px; }
+.progress-summary { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 23px 14px; }
+.progress-summary[hidden] { display: none; }
+.progress-summary button, .progress-summary button:hover { min-height: 34px; padding: 6px 12px; border: 1px solid transparent; border-radius: 8px; background: #f0f1f4; color: #292833; font-size: .85rem; font-weight: 500; }
+.progress-summary button:hover { border-color: var(--accent); }
+.progress-summary button[aria-pressed="true"], .progress-summary button[aria-pressed="true"]:hover { background: var(--accent); border-color: var(--accent); color: white; }
+.progress-summary strong { margin-left: 4px; }
+.row-note { display: block; margin-top: 4px; color: var(--muted); font-size: .8rem; font-weight: 500; }
+.row-note.error { color: var(--error); }
+.row-actions { display: flex; align-items: center; gap: 10px; }
+.row-actions button { min-height: 34px; padding-inline: 10px; font-size: .82rem; }
+/* 목록이 길어도 번역하기 버튼이 우측 하단에 보이게 한다 */
+.bulk-actions { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 23px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: white; }
+.bulk-actions[hidden] { display: none; }
+.table-panel .bulk-status { flex: 1; padding: 0; white-space: pre-line; max-height: 8em; overflow-y: auto; }
+.table-panel .bulk-status.error { color: var(--error); }
 .error { color: var(--error); }
 .notice { background: #fff3dc; border: 1px solid #f0dfba; color: #694a19; border-radius: 9px; padding: 10px 15px; margin: 0 0 16px; }
 .notice p { margin: 2px 0 8px; }
+.watch-notice { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.watch-notice a { font-weight: 650; }
+.result .republish { margin-left: auto; }
 .connection, .progress-panel { padding: 24px; }
 .back-link { display: inline-block; margin-bottom: 12px; font-size: .87rem; font-weight: 650; }
 .steps { display: flex; flex-wrap: wrap; list-style: none; gap: 7px; padding: 0; margin: 20px 0; }
@@ -182,6 +202,7 @@ mark { background: #ffe6a2; color: #3a2b0c; border-radius: 2px; }
 .chip { background: #f8f0f3; color: var(--accent); min-height: 28px; padding-inline: 8px; white-space: normal; }
 .chip:hover { color: white; }
 .confirm-form > button { margin-top: 22px; }
+.confirm-form .confirm-note { margin: 6px 0 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: end; justify-content: end; gap: 8px; margin-top: 16px; }
 .actions .feedback { margin-right: auto; flex: 1 1 240px; }
 .sample-control { display: inline-flex; flex-direction: column; gap: 4px; vertical-align: bottom; color: var(--muted); }
@@ -226,6 +247,8 @@ summary { cursor: pointer; color: var(--accent); font-size: .86rem; font-weight:
   .review-grid { grid-template-columns: 1fr; }
   .filters { gap: 13px; }
   .filters button { margin-left: 0; }
+  .filters .dates { flex-wrap: wrap; }
+  .filters .dates label { flex: 1 1 0; min-width: 9.5em; }
   .confirm-form { flex-wrap: wrap; }
   .confirm-form > div { flex: 1 1 100% !important; }
   .confirm-form > button { margin-top: 0; }

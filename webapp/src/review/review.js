@@ -1,9 +1,11 @@
 import { currentMode, request } from '../api/client.js';
 import { rememberDraft } from '../articles/list.js';
+import { progressHash } from '../progress/progress.js';
 import { confirmTerm } from '../glossary/confirmed-terms.js';
 import { escapeHtml as e, httpUrl, messageOf, report, setNavigationGuard } from '../ui.js';
 import { cleanHtml, linkPhotos, markStructure, photoStructure } from './html.js';
-import { lockArticle, recordFor, updateRecord } from './storage.js';
+import { canRepublish, checkPosts, confirmRepublish, missingNote, noApprovedNote, republish } from './republish.js';
+import { lockArticle, recordFor, sendingArticles, updateRecord } from './storage.js';
 
 const steps = ['collect', 'translate', 'proofread', 'assemble'];
 const stepLabels = ['원문 수집', '번역', '교정', '초안 작성'];
@@ -64,7 +66,7 @@ function canApprove(title, body, items) {
     && !title.querySelector('mark[data-confirm-id]') && !body.querySelector('mark[data-confirm-id]');
 }
 
-export async function review(container, id, signal) {
+export async function review(container, id, signal, fromProgress = false) {
   const path = articlePath(id);
   const [initialDraft, detailResponse] = await Promise.all([
     getDraft(path),
@@ -77,8 +79,23 @@ export async function review(container, id, signal) {
   if (!initialDraft && !detailResponse) throw new Error('기사나 초안을 찾을 수 없습니다.');
 
   let draft = initialDraft;
-  const detail = detailResponse;
-  const displayedResult = detail?.last_publish;
+  let detail = detailResponse;
+
+  // 게시 중에 다시 들어온 경우: 끝날 때까지 기다린 뒤 결과를 보여 준다 (임시 값을 '확인 필요'로 보이지 않게)
+  const publishing = () => sendingArticles.has(id) || !!detail?.publishing;
+  if (publishing()) {
+    container.innerHTML = `<a class="back-link" href="${fromProgress ? e(progressHash()) : '#/'}">← ${fromProgress ? '현재 진행상황' : '기사 검색'}</a>
+      <section class="panel progress-panel"><h1>게시 중입니다</h1>
+      <p class="feedback" role="status">WordPress에 올리고 있습니다. 끝나면 결과가 표시됩니다. 다른 화면으로 가도 게시는 계속됩니다.</p></section>`;
+    while (publishing()) {
+      await wait(1000);
+      if (signal.aborted) return;
+      detail = await request(path).catch(() => detail);
+      if (signal.aborted) return;
+    }
+  }
+  let displayedResult = detail?.last_publish;
+  let post; // 게시한 글이 홈페이지에 남아 있는지 확인한 결과
   let edit;
   let busy = false;
   let cleanupEditor;
@@ -100,7 +117,7 @@ export async function review(container, id, signal) {
   function shell(content) {
     if (signal.aborted) return;
     cleanupEditor?.();
-    container.innerHTML = `<a class="back-link" href="#/">← 기사 검색</a>
+    container.innerHTML = `<a class="back-link" href="${fromProgress ? e(progressHash()) : '#/'}">← ${fromProgress ? '현재 진행상황' : '기사 검색'}</a>
       <div class="page-heading"><div><h1>${e(draft?.title_ko || detail?.title_ko)}</h1>
       <p>${draft ? '영문 초안 검토' : '국문 원문에서 영문 초안을 만듭니다.'}</p></div>
       ${httpUrl(detail?.url) ? `<a class="button secondary" href="${e(httpUrl(detail.url))}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>` : ''}</div>
@@ -167,7 +184,9 @@ export async function review(container, id, signal) {
     rememberDraft(draft);
     const originalTitle = cleanHtml(draft.title_en);
     const originalBody = cleanHtml(draft.body_en);
-    const base = JSON.stringify([draft.updated_at, originalTitle.innerHTML, originalBody.innerHTML, draft.confirm_items]);
+    // official_en은 내용이 아니라 안내용이라 빼고 비교한다 (용어표를 바꿔도 저장한 편집이 사라지지 않게)
+    const base = JSON.stringify([draft.updated_at, originalTitle.innerHTML, originalBody.innerHTML,
+      draft.confirm_items.map(({ official_en: _, ...item }) => item)]);
     const current = recordFor(id);
     edit = current.edited?.base === base ? current.edited : {
       base, title: originalTitle.innerHTML, body: originalBody.innerHTML, items: draft.confirm_items,
@@ -262,21 +281,36 @@ export async function review(container, id, signal) {
       if (['insertParagraph', 'insertLineBreak'].includes(event.inputType)) event.preventDefault();
     });
 
+    const officialName = (item) => draft.confirm_items.find((entry) => entry.id === item.id)?.official_en;
+    const isLocated = (item) => [originalTitle, originalBody].some((part) =>
+      [...part.querySelectorAll('mark[data-confirm-id]')].some((mark) => mark.dataset.confirmId === item.id));
+
     function showItems() {
       confirmation.innerHTML = edit.items.length ? edit.items.map((item) => {
         const source = httpUrl(item.source_url);
         const marks = [
           ...title.querySelectorAll('mark[data-confirm-id]'), ...body.querySelectorAll('mark[data-confirm-id]'),
         ].filter((mark) => mark.dataset.confirmId === item.id);
+        const official = officialName(item);
+        const located = isLocated(item);
+        // 본문에 위치 표시가 없는 직제기구표 이름은 입력값이 쓰일 곳이 없어 입력칸을 두지 않는다
+        const needsInput = located || !official;
+        const notes = [
+          !located && `본문에 표시된 위치가 없습니다. ${official ? `공식 영문명(${e(official)})` : '다른 영문명'}을 쓰려면 위 본문을 직접 고친 뒤 확정해 주세요.`,
+          official && '직제기구표에 있는 이름이라 이 기사에만 적용합니다. 공식 명칭이 바뀌었다면 <a href="#/glossary">용어 관리</a>에서 갱신해 주세요.',
+        ].filter(Boolean);
         return `<form data-confirm-id="${e(item.id)}" class="confirm-form">
           <div><strong>${e(item.term_ko)}</strong><p>${e(item.label)}</p>
           ${source ? `<a href="${e(source)}" target="_blank" rel="noopener noreferrer">출처 보기 ↗</a>` : ''}</div>
-          <div class="confirm-controls"><label>확정 영문명<input name="en" required maxlength="300"
+          <div class="confirm-controls">${needsInput ? `<label>확정 영문명<input name="en" required maxlength="300"
             value="${e(marks[0]?.textContent || item.candidates?.[0] || '')}"></label>
           ${item.candidates?.length ? `<div class="candidates">${item.candidates.map((candidate) =>
-            `<button type="button" class="chip" data-candidate="${e(candidate)}">${e(candidate)}</button>`).join('')}</div>` : ''}
+            `<button type="button" class="chip" data-candidate="${e(candidate)}">${e(candidate)}</button>`).join('')}</div>` : ''}` : ''}
+          ${notes.map((note) => `<p class="confirm-note">${note}</p>`).join('')}
           </div>
-          <button type="button" class="secondary locate">위치 보기</button><button type="submit">확정</button></form>`;
+          ${located ? '<button type="button" class="secondary locate">위치 보기</button>' : ''}
+          ${official ? '<button type="submit">확정</button>'
+            : '<button type="submit" class="secondary" value="article">이 기사만 확정</button><button type="submit" value="save">저장하고 확정</button>'}</form>`;
       }).join('') : '<p class="muted">확인할 명칭이 없습니다.</p>';
 
       for (const form of confirmation.querySelectorAll('form')) {
@@ -284,7 +318,7 @@ export async function review(container, id, signal) {
         const input = form.elements.en;
         const marks = () => [...container.querySelectorAll('#draft-title mark, #draft-body mark')]
           .filter((mark) => mark.dataset.confirmId === idToResolve);
-        form.querySelector('.locate').onclick = () => {
+        form.querySelector('.locate')?.addEventListener('click', () => {
           const first = marks()[0];
           if (!first) return;
           first.scrollIntoView({ block: 'center' });
@@ -292,25 +326,27 @@ export async function review(container, id, signal) {
           range.selectNodeContents(first);
           window.getSelection()?.removeAllRanges();
           window.getSelection()?.addRange(range);
-        };
+        });
         for (const candidate of form.querySelectorAll('[data-candidate]')) {
           candidate.onclick = () => { input.value = candidate.dataset.candidate; input.focus(); };
         }
         form.onsubmit = async (event) => {
           event.preventDefault();
           const item = edit.items.find((entry) => entry.id === idToResolve);
-          const en = input.value.trim();
+          const en = input?.value.trim() ?? '';
           if (busy || !item) return;
-          if (!en) {
+          // Enter로 보내면 첫 버튼(이 기사만)이 눌린다. 저장은 '저장하고 확정'을 눌렀을 때만 한다.
+          const save = event.submitter?.value === 'save';
+          if (input && !en) {
             report(feedback, '확정 영문명을 입력해 주세요.', true);
             return;
           }
           busy = true;
-          const confirmButton = form.querySelector('[type="submit"]');
-          confirmButton.disabled = true;
+          const buttons = [...form.querySelectorAll('[type="submit"]')];
+          buttons.forEach((button) => { button.disabled = true; });
           try {
             snapshot();
-            const confirmed = await confirmTerm({ term_ko: item.term_ko, en, article_id: id }, signal);
+            const confirmed = save ? await confirmTerm({ term_ko: item.term_ko, en, article_id: id }, signal) : { en };
             if (!confirmed || signal.aborted) return;
             const previousTitle = title.innerHTML;
             const previousBody = body.innerHTML;
@@ -326,18 +362,20 @@ export async function review(container, id, signal) {
             }
             cleanupEditor();
             showItems();
-            report(feedback, confirmed.kept ? `${item.term_ko}의 기존 영문명을 적용했습니다.` : `${item.term_ko}의 영문명을 저장했습니다.`);
+            report(feedback, !save ? `${item.term_ko} 항목을 이 기사에서 확정했습니다.`
+              : confirmed.kept ? `${item.term_ko}의 기존 영문명을 적용했습니다.` : `${item.term_ko}의 영문명을 저장했습니다.`);
           } catch (error) {
             if (!signal.aborted) report(feedback, messageOf(error), true);
           } finally {
             busy = false;
-            confirmButton.disabled = false;
+            buttons.forEach((button) => { button.disabled = false; });
           }
         };
       }
     }
 
     showItems();
+    decorateResult();
     container.querySelector('#redo')?.addEventListener('click', () => {
       if (busy) return;
       if (current.edited || title.innerHTML !== originalTitle.innerHTML || body.innerHTML !== originalBody.innerHTML) {
@@ -396,6 +434,8 @@ export async function review(container, id, signal) {
     const visibleBody = container.querySelector('#preview-body');
     linkPhotos(visibleBody);
 
+    decorateResult();
+
     async function send(retry) {
       if (busy) return;
       busy = true;
@@ -434,6 +474,7 @@ export async function review(container, id, signal) {
           const pending = { version: approved.version, status: 'unknown',
             error: '게시 결과가 아직 확인되지 않았습니다.' };
           updateRecord(id, { approved, result: pending });
+          sendingArticles.add(id);
           try {
             received = await request(`${path}/publish`, { method: 'POST', data: approved, scenario });
             if (received.version !== approved.version || received.article_id !== id) {
@@ -443,6 +484,8 @@ export async function review(container, id, signal) {
             pending.error = messageOf(error);
             updateRecord(id, { result: pending });
             throw error;
+          } finally {
+            sendingArticles.delete(id);
           }
           updateRecord(id, { result: received });
         });
@@ -463,6 +506,65 @@ export async function review(container, id, signal) {
     container.querySelector('#back-to-editor').onclick = () => editor();
     container.querySelector('#approve-publish').onclick = () => send(false);
     container.querySelector('#retry-publish')?.addEventListener('click', () => send(true));
+  }
+
+  // 게시 결과 상자에 '홈페이지에 없음'·[다시 게시]를 덧붙인다. 화면을 다시 그릴 때마다 부른다.
+  function decorateResult() {
+    const box = container.querySelector('.result');
+    if (!box || box.querySelector('.republish, .post-note')) return;
+    const shown = recordFor(id).result || displayedResult;
+    if (!shown) return;
+    const note = (text) => box.insertAdjacentHTML('beforeend', `<span class="post-note">${e(text)}</span>`);
+    let target;
+    if (shown.status === 'success') {
+      if (post?.state === 'unknown') note('홈페이지 게시 상태를 확인하지 못했습니다.');
+      if (post?.state !== 'missing' || post.version !== shown.version) return;
+      box.classList.replace('success', 'failure');
+      box.querySelector('strong').textContent = `홈페이지에 없음 · 승인본 v${shown.version}`;
+      box.querySelector('a')?.remove();
+      note(missingNote(post));
+      if (!canRepublish(id, post)) {
+        note(noApprovedNote);
+        return;
+      }
+      target = post;
+    } else {
+      // 이 브라우저에 승인본이 없으면 '게시 재시도' 대신 서버의 승인본으로 다시 게시한다
+      if (!detail?.republishable || recordFor(id).approved?.version === shown.version) return;
+      target = { republishable: true, version: shown.version };
+    }
+    box.insertAdjacentHTML('beforeend', '<button type="button" class="secondary republish">다시 게시</button>');
+    const button = box.querySelector('.republish');
+    button.onclick = async () => {
+      if (busy || !confirmRepublish(target)) return;
+      busy = true;
+      button.disabled = true;
+      button.textContent = '게시 중…';
+      try {
+        const result = await republish(id, target);
+        detail = await request(path).catch(() => detail);
+        displayedResult = result;
+        post = undefined;
+        if (!signal.aborted && box.isConnected) box.outerHTML = publishResultMarkup(result, null);
+      } catch (error) {
+        if (!signal.aborted) {
+          button.disabled = false;
+          button.textContent = '다시 게시';
+          box.querySelector('.post-error')?.remove();
+          box.insertAdjacentHTML('beforeend', `<span class="post-error error">${e(messageOf(error))}</span>`);
+        }
+      } finally {
+        busy = false;
+      }
+    };
+  }
+
+  if (detail?.publish?.status === 'success') {
+    checkPosts([id]).then((found) => {
+      if (signal.aborted) return;
+      post = found[id];
+      decorateResult();
+    });
   }
 
   if (['queued', 'running'].includes(detail?.translate_job?.status)) translate({ job: detail.translate_job });

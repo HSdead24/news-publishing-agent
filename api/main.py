@@ -53,6 +53,10 @@ class ConfirmedTermIn(BaseModel):
     note: str | None = None
 
 
+class Acknowledge(BaseModel):
+    publish_id: int
+
+
 _LOCAL_ORIGINS = r"^(http://(localhost|127\.0\.0\.1)(:\d+)?|null)$"  # 로컬 웹앱과 Electron(file://, Origin: null)
 
 
@@ -144,7 +148,8 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
                       date_to: date = Query(alias="to", description="종료일 YYYY-MM-DD (KST, 포함). 최대 31일"),
                       board: list[Board] | None = Query(None, description="news / people / research. 여러 개 가능, 생략하면 전체")):
         """서강대 홈페이지에서 기사를 찾아 최신순으로 돌려줍니다. 3개 게시판을 조회하므로 수 초 걸릴 수 있습니다.
-        각 기사의 `status`는 처리 상태입니다(collected, detail_fetched, translated, proofread, approved, published, publish_failed)."""
+        각 기사의 `status`는 처리 상태입니다(collected, detail_fetched, translated, proofread, approved, published, publish_failed).
+        `translate_state`는 번역 작업 상태(queued, running, failed, 없으면 null)이고 실패하면 `translate_error`에 안내가 있습니다."""
         items = backend.search(date_from, date_to, board)
         return {"count": len(items), "articles": items}
 
@@ -197,6 +202,32 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     def publish_result(article_id: str, version: int | None = Query(None, description="생략하면 가장 최근")):
         return backend.last_publish(article_id, version)
 
+    @app.post("/articles/{article_id}/republish", tags=["게시"], response_model=PublishResult,
+              summary="서버에 저장된 승인본으로 다시 게시 (삭제·비공개된 글, 실패한 게시)")
+    def republish(article_id: str):
+        """번역·교정은 다시 하지 않습니다. 휴지통·비공개·임시글이면 그 글을 덮어써 다시 공개하고, 영구 삭제됐으면 새로 만듭니다.
+        서버에 승인본이 없으면 404이고, 그때는 승인했던 브라우저가 `/publish`로 보냅니다."""
+        return backend.republish(article_id)
+
+    @app.get("/post-status", tags=["게시"], summary="게시한 글이 홈페이지에 남아 있는지 확인")
+    def post_status(article_id: list[str] = Query(..., max_length=500, description="기사 번호 (여러 개)")):
+        """`state`: published(공개 중) · missing(삭제·휴지통·비공개·임시글, `post_status`로 구분) · unknown(WordPress에 확인 불가).
+        게시에 성공한 적이 없는 기사는 결과에 없습니다."""
+        return {"statuses": backend.post_status(article_id)}
+
+    # --- 진행상황 ----------------------------------------------
+    @app.get("/progress", tags=["진행상황"], summary="번역을 시작한 모든 기사의 현재 상태 (날짜 제한 없음)")
+    def progress():
+        """`state`: queued · running · translate_failed · interrupted(서버 재시작으로 중단) · review(승인 대기) ·
+        publish_failed · publish_unknown · published. 확인 완료한 게시 기사는 빠집니다."""
+        items = backend.progress()
+        return {"count": len(items), "articles": items}
+
+    @app.post("/progress/{article_id}/acknowledge", tags=["진행상황"], summary="게시 완료 확인 (진행상황에서 숨김)")
+    def acknowledge(article_id: str, body: Acknowledge):
+        """화면에서 본 `publish_id`를 그대로 보냅니다. 그사이 다시 게시됐으면 거절합니다. 초안·게시 이력은 지우지 않습니다."""
+        return backend.acknowledge(article_id, body.publish_id)
+
     # --- 정기 감시·집계 ----------------------------------------
     @app.get("/watch/status", tags=["정기 감시"], summary="감시 상태")
     def watch_status():
@@ -214,7 +245,7 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
 
     @app.get("/stats/today", tags=["정기 감시"], summary="플로팅 창용 집계 (KST 기준 오늘)")
     def stats_today():
-        """`new_articles`: 감시가 발견했고 아직 번역 대상으로 선택되지 않은 기사 · `review_pending`: 이전 날짜를 포함한
+        """`new_articles`: 감시가 발견했고 아직 번역 대상으로 선택되지 않은 기사 · `review_pending`: 현재 진행상황의 승인 대기와 같은 기준으로, 이전 날짜를 포함한
         검토 대기 초안 · `published_today`: 오늘 게시에 성공한 고유 기사 수 · `publish_failed`: 게시 실패 기사 수."""
         return backend.stats()
 

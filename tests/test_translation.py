@@ -91,7 +91,9 @@ class FakeClaude:
         out = self.respond(kw, len(self.calls))
         if isinstance(out, Exception):
             raise out
-        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=out)], stop_reason="tool_use")
+        thinking = SimpleNamespace(type="thinking", thinking="")  # 최신 모델은 답 앞에 추론 블록을 붙인다
+        text = SimpleNamespace(type="text", text=out if isinstance(out, str) else json.dumps(out, ensure_ascii=False))
+        return SimpleNamespace(content=[thinking, text], stop_reason="end_turn")
 
 
 def good(kw, n):
@@ -108,7 +110,10 @@ def test_claude_request_shape_and_result():
     res = Translator(AnthropicChat(fake, "claude-sonnet-5-5")).translate("제목", SEGS, ["발전홍보팀 → Office of Public Affairs"])
     call = fake.calls[0]
     assert call["model"] == "claude-sonnet-5-5"
-    assert call["tool_choice"] == {"type": "tool", "name": "submit_translation"}
+    # Sonnet 5.5 등은 도구 강제 호출을 400으로 거부하므로 구조화 출력을 쓴다
+    assert "tool_choice" not in call and "tools" not in call
+    fmt = call["output_config"]["format"]
+    assert fmt["type"] == "json_schema" and fmt["schema"]["additionalProperties"] is False
     assert "발전홍보팀 → Office of Public Affairs" in call["messages"][0]["content"]
     # 공식 영문명은 그대로 쓰고, 영문명이 불확실한 것은 임의로 정하지 말고 보고하라는 지시가 들어 있다
     assert "EXACTLY" in call["system"] and "flagged_terms" in call["system"] and "UC Berkeley" in call["system"]
@@ -126,6 +131,21 @@ def test_claude_retries_with_feedback_when_segment_missing():
     res = Translator(AnthropicChat(fake, "m")).translate("제목", SEGS, [])
     assert len(fake.calls) == 2 and set(res.segments) == {"s1", "s2"}
     assert "s2" in fake.calls[1]["messages"][-1]["content"]  # 무엇이 틀렸는지 알려 줬다
+
+
+@pytest.mark.parametrize("answer", ["", "not json", "[1]", '{"title": "cut'])
+def test_claude_answer_that_is_not_a_json_object_is_bad_output(answer):
+    with pytest.raises(TranslateError) as e:
+        Translator(AnthropicChat(FakeClaude(lambda kw, n: answer), "m")).translate("제목", SEGS, [])
+    assert e.value.kind == "bad_output"
+
+
+def test_claude_refusal_is_reported():
+    client = FakeClaude(good)
+    client.create = lambda **kw: SimpleNamespace(content=[], stop_reason="refusal")
+    with pytest.raises(TranslateError) as e:
+        Translator(AnthropicChat(client, "m")).translate("제목", SEGS, [])
+    assert e.value.kind == "bad_output" and "거부" in str(e.value)
 
 
 def test_claude_gives_up_after_three_bad_answers():
