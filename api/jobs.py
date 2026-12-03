@@ -43,13 +43,16 @@ class JobManager:
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 
-    def submit(self, kind: str, article_id: str, fn) -> tuple[Job, bool]:
+    def submit(self, kind: str, article_id: str, fn, on_new=None) -> tuple[Job, bool]:
         """fn(progress)를 백그라운드에서 실행한다. progress(step, message)로 진행 상황을 알린다.
+        on_new()는 새 작업일 때만, 작업이 실행되기 전에 부른다.
         반환: (작업, 새로 시작했는지)"""
         with self._lock:
             for j in self._jobs.values():
                 if j.kind == kind and j.article_id == article_id and j.status in ("queued", "running"):
                     return j, False
+            if on_new:
+                on_new()
             job = Job(job_id=uuid.uuid4().hex[:12], kind=kind, article_id=article_id)
             self._jobs[job.job_id] = job
         self._pool.submit(self._run, job, fn)
@@ -77,7 +80,7 @@ class JobManager:
     def latest(self, kind: str, article_id: str) -> Job | None:
         with self._lock:
             mine = [j for j in self._jobs.values() if j.kind == kind and j.article_id == article_id]
-        return max(mine, key=lambda j: j.created_at) if mine else None
+        return mine[-1] if mine else None  # 만든 순서대로 담겨 있다 (created_at은 초 단위라 같을 수 있음)
 
     def shutdown(self) -> None:
         self._pool.shutdown(wait=False, cancel_futures=True)

@@ -1,5 +1,6 @@
 import json
 import shutil
+import sqlite3
 import threading
 import time
 from dataclasses import replace
@@ -346,6 +347,122 @@ def test_live_glossary_endpoints(live):
     bad = live.client.post("/glossary/preview", files={"file": ("x.xlsx", b"not excel")})
     assert bad.status_code == 422 and bad.json()["error"]["kind"] == "glossary"
     assert live.client.post("/glossary/apply", json={"upload_id": "zz"}).status_code == 422
+
+
+# ═══ 여러 건 번역 (시작 시각·실패 기록) ═══════════════════════════
+def _search(live, *ids):
+    detail = live.svc.collector.client.get_detail  # 가짜 서버의 본문은 한 종류라 번호만 요청한 값으로 바꾼다
+    live.svc.collector.client.get_detail = lambda article_id: {**detail(article_id), "pkId": int(article_id)}
+    for i, article_id in enumerate(ids):
+        live.site.add(article_id, f"202612011{i}0000", 143)
+    return live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()["articles"]
+
+
+def _listed(live):
+    r = live.client.get("/articles", params={"from": "2026-12-01", "to": "2026-12-02"}).json()
+    return {a["article_id"]: a for a in r["articles"]}
+
+
+def test_old_database_gets_translate_columns_and_keeps_rows(tmp_path):
+    db = tmp_path / "old.db"
+    with sqlite3.connect(db) as c:
+        c.execute("CREATE TABLE articles (article_id TEXT PRIMARY KEY, url TEXT NOT NULL, board TEXT NOT NULL, "
+                  "published_date TEXT NOT NULL, title_ko TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'collected', "
+                  "source TEXT NOT NULL DEFAULT 'search', first_seen_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+        c.execute("INSERT INTO articles VALUES ('1','u','news','2026-12-01','옛 기사','published','watch','a','b')")
+    c.close()
+    row = Store(db).get_article("1")
+    assert row["title_ko"] == "옛 기사" and row["status"] == "published"
+    assert row["translate_started_at"] is None and row["translate_error"] is None
+    assert Store(db).get_article("1")["title_ko"] == "옛 기사"  # 두 번 열어도 문제없음
+
+
+def test_translate_requests_run_two_at_a_time_and_queued_ones_are_not_new(live, monkeypatch):
+    ids = ["101", "102", "103"]
+    _search(live, *ids)
+    with live.store._conn() as c:
+        c.execute("UPDATE articles SET source='watch'")
+    assert live.client.get("/stats/today").json()["new_articles"] == 3
+    assert all(a["translate_state"] is None for a in _listed(live).values())
+
+    gate = threading.Event()
+    fetch = live.svc.collector.fetch
+
+    def slow_fetch(article_id, force=False):
+        assert gate.wait(5)
+        return fetch(article_id, force=force)
+
+    monkeypatch.setattr(live.svc.collector, "fetch", slow_fetch)
+    monkeypatch.setattr("common.store.now_kst", lambda: "2026-12-04T10:00:00+09:00")
+    jobs = [live.client.post(f"/articles/{i}/translate").json() for i in ids]
+    try:
+        end = time.time() + 5
+        while time.time() < end:
+            states = sorted(a["translate_state"] for a in _listed(live).values())
+            if states == ["queued", "running", "running"]:
+                break
+            time.sleep(0.02)
+        assert states == ["queued", "running", "running"]
+        # 대기 중인 기사도 '신규'에서 빠진다
+        assert live.client.get("/stats/today").json()["new_articles"] == 0
+        assert live.client.get("/watch/new").json()["count"] == 0
+
+        monkeypatch.setattr("common.store.now_kst", lambda: "2026-12-04T11:00:00+09:00")
+        again = live.client.post("/articles/103/translate").json()  # 중복 요청
+        assert again["already_running"] and again["job_id"] == jobs[2]["job_id"]
+        assert live.store.get_article("103")["translate_started_at"] == "2026-12-04T10:00:00+09:00"
+    finally:
+        gate.set()
+    assert [wait_job(live.client, j["job_id"])["status"] for j in jobs] == ["succeeded"] * 3
+    assert all(a["translate_state"] is None and a["status"] == "proofread" for a in _listed(live).values())
+
+
+def test_failed_translation_is_remembered_and_cleared_on_retry(live, monkeypatch):
+    _search(live, "201", "202")
+    fetch = live.svc.collector.fetch
+
+    def broken(article_id, force=False):
+        if article_id == "201":
+            raise ConfigError("필수 설정이 비어 있습니다.")
+        return fetch(article_id, force=force)
+
+    monkeypatch.setattr(live.svc.collector, "fetch", broken)
+    bad = live.client.post("/articles/201/translate").json()["job_id"]
+    good = live.client.post("/articles/202/translate").json()["job_id"]
+    assert wait_job(live.client, bad)["status"] == "failed"
+    assert wait_job(live.client, good)["status"] == "succeeded"  # 한 건의 실패는 다른 건에 영향 없음
+    listed = _listed(live)
+    assert listed["201"]["translate_state"] == "failed" and "필수 설정" in listed["201"]["translate_error"]
+    assert listed["202"]["translate_state"] is None
+    live.svc.jobs._jobs.clear()  # 서버를 다시 켠 상황
+    assert _listed(live)["201"]["translate_state"] == "failed"
+
+    monkeypatch.setattr(live.svc.collector, "fetch", fetch)
+    retry = live.client.post("/articles/201/translate").json()["job_id"]
+    assert wait_job(live.client, retry)["status"] == "succeeded"
+    assert live.store.get_article("201")["translate_error"] is None
+    assert _listed(live)["201"]["translate_state"] is None
+
+
+def test_redo_proofread_keeps_first_start_time(live, monkeypatch):
+    _search(live, "301")
+    monkeypatch.setattr("common.store.now_kst", lambda: "2026-12-04T10:00:00+09:00")
+    wait_job(live.client, live.client.post("/articles/301/translate").json()["job_id"])
+    monkeypatch.setattr("common.store.now_kst", lambda: "2026-12-04T12:00:00+09:00")
+    wait_job(live.client, live.client.post("/articles/301/translate?redo_proofread=true").json()["job_id"])
+    assert live.store.get_article("301")["translate_started_at"] == "2026-12-04T10:00:00+09:00"
+
+
+def test_sample_list_reports_translate_state(sample_client):
+    params = {"from": "2026-12-01", "to": "2026-12-02"}
+    articles = sample_client.get("/articles", params=params).json()["articles"]
+    assert all(a["translate_state"] is None for a in articles)
+    target = articles[0]["article_id"]
+    job = sample_client.post(f"/articles/{target}/translate", headers={"X-Sample-Scenario": "fail"}).json()
+    wait_job(sample_client, job["job_id"])
+    failed = next(a for a in sample_client.get("/articles", params=params).json()["articles"]
+                  if a["article_id"] == target)
+    assert failed["translate_state"] == "failed" and "사용 한도" in failed["translate_error"]
 
 
 # ═══ 작업 관리 ════════════════════════════════════════════════════

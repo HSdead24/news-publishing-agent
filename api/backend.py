@@ -14,6 +14,7 @@ from common.store import KST
 from glossary.build import GlossaryError
 
 from . import sample
+from .errors import error_info
 from .jobs import Job
 from .services import Services
 
@@ -25,6 +26,58 @@ TRANSLATE_LABELS = {"collect": "기사를 가져오는 중", "translate": "번�
 
 class NotFound(LookupError):
     """없는 기사·초안 등. HTTP 404로 바뀐다."""
+
+
+def translate_state(job: Job | None, status: str, saved_error: str | None = None) -> dict:
+    """목록에 보여 줄 번역 작업 상태: queued | running | failed | None(그 밖)."""
+    if job and job.status in ("queued", "running"):
+        return {"translate_state": job.status, "translate_error": None}
+    if status in ("collected", "detail_fetched"):  # 초안이 생긴 기사는 실패로 보이지 않게 한다
+        error = saved_error or (job.message if job and job.status == "failed" else None)
+        if error:
+            return {"translate_state": "failed", "translate_error": error}
+    return {"translate_state": None, "translate_error": None}
+
+
+def progress_item(row: dict, job: Job | None, draft_at: str | None, publish: dict | None,
+                  confirm_count: int | None) -> dict | None:
+    """'현재 진행상황'의 한 줄. 번역을 시작한 적이 없으면 None.
+
+    state: queued | running | translate_failed | interrupted | review | publish_failed | publish_unknown | published
+    publish: {"id", "status", "payload"} (가장 최근 게시 시도)
+    """
+    started = row.get("translate_started_at")
+    status = row.get("status", "collected")
+    if not (job or started or draft_at or publish or status in ("translated", "proofread", "published", "publish_failed")):
+        return None
+    result = (publish or {}).get("payload") or {}
+    message = None
+    if job and job.status in ("queued", "running"):
+        state, message = job.status, job.message
+    elif publish:
+        state = {"success": "published", "unknown": "publish_unknown"}.get(publish["status"], "publish_failed")
+        message = result.get("error")
+    elif draft_at or status in ("translated", "proofread"):
+        state = "review"
+    elif status in ("published", "publish_failed"):
+        state = status
+    else:
+        message = row.get("translate_error") or (job.message if job and job.status == "failed" else None)
+        state = "translate_failed" if message else "interrupted"  # interrupted: 서버가 꺼져 작업이 사라진 경우
+    return {"article_id": row["article_id"], "url": row.get("url"), "board": row.get("board"),
+            "published_date": row.get("published_date"), "title_ko": row.get("title_ko"),
+            # 시각을 남기기 전에 번역한 기사는 초안·갱신 시각으로 대신한다
+            "started_at": started or draft_at or row.get("updated_at"),
+            "state": state, "message": message, "confirm_count": confirm_count,
+            "post_url": result.get("post_url") if state == "published" else None,
+            "publish_id": (publish or {}).get("id")}
+
+
+def check_acknowledgeable(publish: dict | None, publish_id: int) -> None:
+    if not publish or publish["status"] != "success":
+        raise ValueError("게시가 완료된 기사만 확인 완료할 수 있습니다.")
+    if publish["id"] != publish_id:
+        raise ValueError("그사이 게시 기록이 바뀌었습니다. 목록을 새로고침해 확인해 주세요.")
 
 
 # ═════════════════════════════════════════════════════════════════════
@@ -45,6 +98,8 @@ class LiveBackend:
             d["status"] = row.get("status", "collected")
             d["first_seen_at"] = row.get("first_seen_at")
             d["confirm_count"] = counts.get(a.article_id)  # 초안이 없으면 null
+            d.update(translate_state(self.svc.jobs.latest("translate", a.article_id), d["status"],
+                                     row.get("translate_error")))
             out.append(d)
         return out
 
@@ -67,14 +122,21 @@ class LiveBackend:
         svc = self.svc
 
         def run(progress):
-            progress("collect", TRANSLATE_LABELS["collect"])
-            article = svc.collector.fetch(article_id, force=force)
-            pipeline = svc.pipeline_factory(skip_proofread)
-            draft = pipeline.run(article, force=force, progress=lambda st: progress(st, TRANSLATE_LABELS[st]),
-                                 redo_proofread=redo_proofread)
+            try:
+                progress("collect", TRANSLATE_LABELS["collect"])
+                article = svc.collector.fetch(article_id, force=force)
+                svc.store.mark_translate_started(article_id, keep=True)  # 검색 없이 바로 요청한 기사
+                pipeline = svc.pipeline_factory(skip_proofread)
+                draft = pipeline.run(article, force=force, progress=lambda st: progress(st, TRANSLATE_LABELS[st]),
+                                     redo_proofread=redo_proofread)
+            except Exception as e:  # 서버를 다시 켜도 실패한 기사를 알 수 있게 담당자용 안내만 남긴다
+                svc.store.set_translate_error(article_id, error_info(e)[1]["message"])
+                raise
             return {"confirm_items": len(draft.confirm_items), "proofread": draft.proofread}
 
-        return svc.jobs.submit("translate", article_id, run)
+        # '교정 다시'는 처음 번역을 시작한 시각을 바꾸지 않는다
+        return svc.jobs.submit("translate", article_id, run,
+                               on_new=lambda: svc.store.mark_translate_started(article_id, keep=redo_proofread))
 
     def get_job(self, job_id: str) -> Job | None:
         return self.svc.jobs.get(job_id)
@@ -94,6 +156,29 @@ class LiveBackend:
             raise NotFound("게시 기록이 없습니다.")
         return PublishResult.model_validate(row["payload"])
 
+    # --- 진행상황 ----------------------------------------------
+    def progress(self) -> list[dict]:
+        st = self.svc.store
+        rows = st.list_articles()
+        drafts, publishes, counts = st.draft_times(), st.latest_publishes(), st.draft_confirm_counts()
+        out = []
+        for row in rows:
+            aid = row["article_id"]
+            publish = publishes.get(aid)
+            item = progress_item(row, self.svc.jobs.latest("translate", aid), drafts.get(aid), publish, counts.get(aid))
+            if not item or (item["state"] == "published" and publish
+                            and row["acknowledged_publish_id"] == publish["id"]):
+                continue
+            out.append(item)
+        return out
+
+    def acknowledge(self, article_id: str, publish_id: int) -> dict:
+        if not self.svc.store.get_article(article_id):
+            raise NotFound(f"기사 {article_id}를 찾을 수 없습니다.")
+        check_acknowledgeable(self.svc.store.latest_publish(article_id), publish_id)
+        self.svc.store.acknowledge_publish(article_id, publish_id)
+        return {"acknowledged": True, "article_id": article_id}
+
     # --- 정기 감시·집계 ----------------------------------------
     def watch_status(self) -> dict:
         out = {}
@@ -107,7 +192,8 @@ class LiveBackend:
 
     def watch_new(self, limit: int, today: bool = False) -> list[dict]:
         seen_on = datetime.now(KST).date() if today else None
-        rows = self.svc.store.list_articles(status="collected", source="watch", limit=limit, seen_on=seen_on)
+        rows = self.svc.store.list_articles(status="collected", source="watch", limit=limit, seen_on=seen_on,
+                                            unrequested=True)
         return [{"article_id": r["article_id"], "url": r["url"], "board": r["board"],
                  "published_date": r["published_date"], "title_ko": r["title_ko"],
                  "first_seen_at": r["first_seen_at"], "status": r["status"]} for r in rows]
@@ -122,7 +208,7 @@ class LiveBackend:
         waiting = [r["article_id"] for r in st.list_articles() if r["status"] in ("translated", "proofread")]
         with_items = [counts[a] for a in waiting if counts.get(a, 0) > 0]
         return {"date": today,
-                "new_articles": st.count_articles("collected", source="watch"),
+                "new_articles": st.count_articles("collected", source="watch", unrequested=True),
                 "review_pending": st.count_articles("proofread"),
                 "needs_confirmation": len(with_items),           # 담당자 확인이 필요한 항목이 있는 기사 수
                 "confirm_items_total": sum(with_items),           # 그 기사들의 확인 항목 총 개수
@@ -167,6 +253,8 @@ class SampleBackend:
         self.svc = svc
         self._drafts: set[str] = {"551968"}      # 번역을 이미 마친 것으로 보이는 기사
         self._publishes: dict[str, dict] = {}
+        self._publish_ids: dict[str, int] = {}
+        self._acknowledged: dict[str, int] = {}
         self._confirmed: dict[str, dict] = {
             "한국법학교수회": {"term_ko": "한국법학교수회", "en": "Korean Association of Law Professors", "article_id": "551968",
                           "note": None, "confirmed_at": "2026-12-02T10:00:00+09:00", "updated_at": "2026-12-02T10:00:00+09:00"}}
@@ -174,7 +262,9 @@ class SampleBackend:
 
     def search(self, date_from, date_to, boards):
         wanted = {b.value for b in boards} if boards else None
-        return [self._with_confirm(a) for a in sample.article_list()
+        return [self._with_confirm(a)
+                | translate_state(self.svc.jobs.latest("translate", a["article_id"]), a.get("status", "collected"))
+                for a in sample.article_list()
                 if date_from.isoformat() <= a["published_date"] <= date_to.isoformat()
                 and (wanted is None or a["board"] in wanted)]
 
@@ -223,7 +313,41 @@ class SampleBackend:
         r = sample.publish_result(approved.article_id, approved.version, scenario)
         with self._lock:
             self._publishes[approved.article_id] = r
+            self._publish_ids[approved.article_id] = self._publish_ids.get(approved.article_id, 0) + 1
         return PublishResult.model_validate(r)
+
+    def _sample_publish(self, article_id: str, status: str) -> dict | None:
+        result = self._publishes.get(article_id)
+        if result:
+            return {"id": self._publish_ids[article_id], "status": result["status"], "payload": result}
+        if status == "published":  # 처음부터 게시된 것으로 보여 주는 샘플 기사
+            return {"id": 0, "status": "success", "payload": {}}
+        return None
+
+    def progress(self):
+        out = []
+        for a in sample.article_list():
+            aid = a["article_id"]
+            job = self.svc.jobs.latest("translate", aid)
+            draft = aid in self._drafts or a["status"] in ("proofread", "translated")
+            publish = self._sample_publish(aid, a["status"])
+            count = len(sample.draft(aid)["confirm_items"]) if draft else a.get("confirm_count")
+            item = progress_item({**a, "status": "collected" if a["status"] == "published" else a["status"]}, job,
+                                 f"{a['published_date']}T09:00:00+09:00" if draft else None, publish, count)
+            if not item or (item["state"] == "published" and self._acknowledged.get(aid) == publish["id"]):
+                continue
+            out.append({**item, "started_at": job.created_at if job else item["started_at"]
+                        or f"{a['published_date']}T09:00:00+09:00"})
+        return out
+
+    def acknowledge(self, article_id, publish_id):
+        item = next((a for a in sample.article_list() if a["article_id"] == article_id), None)
+        if not item:
+            raise NotFound(f"기사 {article_id}를 찾을 수 없습니다.")
+        check_acknowledgeable(self._sample_publish(article_id, item["status"]), publish_id)
+        with self._lock:
+            self._acknowledged[article_id] = publish_id
+        return {"acknowledged": True, "article_id": article_id}
 
     def last_publish(self, article_id, version):
         r = self._publishes.get(article_id)

@@ -144,7 +144,8 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
                       date_to: date = Query(alias="to", description="종료일 YYYY-MM-DD (KST, 포함). 최대 31일"),
                       board: list[Board] | None = Query(None, description="news / people / research. 여러 개 가능, 생략하면 전체")):
         """서강대 홈페이지에서 기사를 찾아 최신순으로 돌려줍니다. 3개 게시판을 조회하므로 수 초 걸릴 수 있습니다.
-        각 기사의 `status`는 처리 상태입니다(collected, detail_fetched, translated, proofread, approved, published, publish_failed)."""
+        각 기사의 `status`는 처리 상태입니다(collected, detail_fetched, translated, proofread, approved, published, publish_failed).
+        `translate_state`는 번역 작업 상태(queued, running, failed, 없으면 null)이고 실패하면 `translate_error`에 안내가 있습니다."""
         items = backend.search(date_from, date_to, board)
         return {"count": len(items), "articles": items}
 
@@ -196,6 +197,19 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
              summary="가장 최근 게시 결과")
     def publish_result(article_id: str, version: int | None = Query(None, description="생략하면 가장 최근")):
         return backend.last_publish(article_id, version)
+
+    # --- 진행상황 ----------------------------------------------
+    @app.get("/progress", tags=["진행상황"], summary="번역을 시작한 모든 기사의 현재 상태 (날짜 제한 없음)")
+    def progress():
+        """`state`: queued · running · translate_failed · interrupted(서버 재시작으로 중단) · review(승인 대기) ·
+        publish_failed · publish_unknown · published. 확인 완료한 게시 기사는 빠집니다."""
+        items = backend.progress()
+        return {"count": len(items), "articles": items}
+
+    @app.post("/progress/{article_id}/acknowledge", tags=["진행상황"], summary="게시 완료 확인 (진행상황에서 숨김)")
+    def acknowledge(article_id: str, body: Acknowledge):
+        """화면에서 본 `publish_id`를 그대로 보냅니다. 그사이 다시 게시됐으면 거절합니다. 초안·게시 이력은 지우지 않습니다."""
+        return backend.acknowledge(article_id, body.publish_id)
 
     # --- 정기 감시·집계 ----------------------------------------
     @app.get("/watch/status", tags=["정기 감시"], summary="감시 상태")

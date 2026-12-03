@@ -7,10 +7,14 @@ let previousSearch;
 
 const statuses = {
   collected: ['수집 완료', 'neutral'], detail_fetched: ['본문 수집 완료', 'neutral'],
+  translating: ['번역 중', 'amber'], translate_failed: ['번역 실패', 'red'],
   translated: ['1차 번역 완료', 'amber'], proofread: ['검토 대기', 'blue'],
   approved: ['승인 완료', 'blue'], published: ['게시 완료', 'green'],
   publish_failed: ['게시 실패', 'red'], publish_unknown: ['게시 결과 확인 필요', 'amber'],
 };
+
+// 번역·게시를 이미 했거나 번역 중인 기사는 다시 선택할 수 없다 (중복 실행 방지)
+const selectableStatuses = ['collected', 'detail_fetched', 'translate_failed'];
 
 function updateDisplay(article) {
   const record = recordFor(article.article_id);
@@ -19,6 +23,10 @@ function updateDisplay(article) {
   if (currentMode() === 'sample' && ['collected', 'detail_fetched'].includes(articleStatus)) {
     articleStatus = sampleDraftStatuses.get(article.article_id)
       ?? (article.confirm_count == null ? articleStatus : 'proofread');
+  }
+  if (['collected', 'detail_fetched'].includes(articleStatus)) {
+    if (['queued', 'running'].includes(article.translate_state)) articleStatus = 'translating';
+    else if (article.translate_state === 'failed') articleStatus = 'translate_failed';
   }
   const status = result?.status === 'success' ? 'published'
     : result?.status === 'failed' ? 'publish_failed'
@@ -32,14 +40,18 @@ function updateDisplay(article) {
   };
 }
 
-function renderRows(items) {
+function renderRows(items, selected, sending) {
   return items.map((item) => {
     const [label, color] = statuses[item.status] || statuses.collected;
-    const action = item.status === 'collected' || item.status === 'detail_fetched' ? '기사 열기' : '검토하기';
+    const selectable = selectableStatuses.includes(item.status);
+    const action = selectable ? '기사 열기' : item.status === 'translating' ? '진행 보기' : '검토하기';
+    const reason = item.status === 'translate_failed' ? item.translate_error : '';
     return `<tr>
+      <td class="select-cell"><input type="checkbox" value="${e(item.article_id)}" aria-label="${e(item.title_ko)} 선택"
+        ${selected.has(item.article_id) ? 'checked' : ''} ${selectable && !sending ? '' : 'disabled'}></td>
       <td class="article-title"><a href="#/articles/${e(item.article_id)}">${e(item.title_ko)}</a></td>
       <td>${e(boards[item.board] || item.board || '—')}</td><td>${e(item.published_date || '—')}</td>
-      <td><span class="pill ${color}">${label}</span></td>
+      <td><span class="pill ${color}" ${reason ? `title="${e(reason)}"` : ''}>${label}</span></td>
       <td>${item.confirm_count > 0 ? `<span class="pill amber">${e(item.confirm_count)}건</span>` : '—'}</td>
       <td><a class="text-action" href="#/articles/${e(item.article_id)}">${action} <span aria-hidden="true">→</span></a></td>
     </tr>`;
@@ -70,7 +82,8 @@ export async function articleList(container, kind, signal, query) {
       <fieldset><legend>원문 게시일 <small>KST</small></legend>
         <div class="dates"><label><span>시작일</span><input type="date" name="from" value="${e(filters.from)}" required></label>
           <span aria-hidden="true">–</span>
-          <label><span>종료일</span><input type="date" name="to" value="${e(filters.to)}" required></label></div>
+          <label><span>종료일</span><input type="date" name="to" value="${e(filters.to)}" required></label>
+          <button type="button" class="secondary today-button">오늘</button></div>
       </fieldset>
       <fieldset><legend>게시판</legend><div class="board-options">
         ${Object.entries(boards).map(([key, label]) => `<label><input type="checkbox" name="board" value="${key}" ${filters.boards.includes(key) ? 'checked' : ''}>${label}</label>`).join('')}
@@ -88,10 +101,15 @@ export async function articleList(container, kind, signal, query) {
       </div>
       <p id="list-status" class="feedback" role="status"></p>
       <div class="table-scroll" hidden><table>
-        <thead><tr><th scope="col">국문 제목</th><th scope="col">게시판</th><th scope="col">게시일</th>
+        <thead><tr><th scope="col" class="select-cell"><input type="checkbox" class="select-all" aria-label="번역할 수 있는 기사 전체 선택"></th>
+          <th scope="col">국문 제목</th><th scope="col">게시판</th><th scope="col">게시일</th>
           <th scope="col">처리 상태</th><th scope="col">확인 필요</th><th scope="col">작업</th></tr></thead>
         <tbody></tbody>
       </table></div>
+      <div class="bulk-actions" hidden>
+        <p class="feedback bulk-status" role="status"></p>
+        <button type="button" class="bulk-translate" disabled>번역하기</button>
+      </div>
     </section>`;
 
   const status = container.querySelector('#list-status');
@@ -100,7 +118,25 @@ export async function articleList(container, kind, signal, query) {
   const form = container.querySelector('form');
   const statusFilter = container.querySelector('#status-filter');
   const dateOrder = container.querySelector('#date-order');
+  const selectAll = container.querySelector('.select-all');
+  const tbody = table.querySelector('tbody');
+  const bulk = container.querySelector('.bulk-actions');
+  const bulkStatus = container.querySelector('.bulk-status');
+  const bulkButton = container.querySelector('.bulk-translate');
+  const selected = new Set();
   let articles;
+  let sending = false;
+
+  function updateSelection() {
+    const boxes = [...tbody.querySelectorAll('input[type=checkbox]')]
+      .filter((box) => selectableStatuses.includes(box.closest('tr').dataset.status));
+    const checked = boxes.filter((box) => box.checked).length;
+    selectAll.checked = boxes.length > 0 && checked === boxes.length;
+    selectAll.indeterminate = checked > 0 && checked < boxes.length;
+    selectAll.disabled = sending || !boxes.length;
+    bulkButton.disabled = sending || !selected.size;
+    bulkButton.textContent = selected.size ? `번역하기 (${selected.size}건)` : '번역하기';
+  }
 
   function show() {
     if (signal.aborted || !articles) return;
@@ -112,17 +148,68 @@ export async function articleList(container, kind, signal, query) {
       items.sort((a, b) => direction * ((a.published_date || '').localeCompare(b.published_date || '')
         || (Date.parse(a.published_at) - Date.parse(b.published_at) || 0)));
     }
+    // 필터를 바꿔 화면에서 사라졌거나 선택할 수 없게 된 기사는 선택을 해제한다
+    const visible = new Set(items.filter((item) => selectableStatuses.includes(item.status)).map((item) => item.article_id));
+    for (const id of selected) if (!visible.has(id)) selected.delete(id);
     count.textContent = `${items.length}건`;
     table.hidden = !items.length;
-    table.querySelector('tbody').innerHTML = renderRows(items);
+    tbody.innerHTML = renderRows(items, selected, sending);
+    [...tbody.rows].forEach((row, index) => { row.dataset.status = items[index].status; });
+    bulk.hidden = !items.length && !bulkStatus.textContent;
+    updateSelection();
     const empty = search && articles.length ? '선택한 처리 상태에 해당하는 기사가 없습니다.' : '표시할 기사가 없습니다.';
     report(status, items.length ? '' : empty);
   }
 
+  tbody.onchange = (event) => {
+    const box = event.target;
+    if (box.checked) selected.add(box.value);
+    else selected.delete(box.value);
+    updateSelection();
+  };
+  selectAll.onchange = () => {
+    for (const box of tbody.querySelectorAll('input[type=checkbox]:not(:disabled)')) {
+      box.checked = selectAll.checked;
+      if (box.checked) selected.add(box.value);
+      else selected.delete(box.value);
+    }
+    updateSelection();
+  };
+
+  // 화면을 옮겨도 확인한 요청은 끝까지 보낸다. 번역 자체는 서버가 계속 진행한다.
+  bulkButton.onclick = async () => {
+    const targets = [...selected];
+    if (sending || !targets.length) return;
+    if (!window.confirm(`선택한 ${targets.length}건의 번역을 시작합니다.\n번역 API 비용이 발생하며, 건수가 많으면 사용 한도에 걸릴 수 있습니다. 계속할까요?`)) return;
+    const titles = new Map(articles.map((article) => [article.article_id, article.title_ko]));
+    const failures = [];
+    sending = true;
+    report(bulkStatus, `${targets.length}건의 번역을 요청하는 중입니다.`);
+    show();
+    for (const id of targets) {
+      try {
+        const job = await request(`/articles/${encodeURIComponent(id)}/translate`, { method: 'POST' });
+        const article = articles?.find((item) => item.article_id === id);
+        if (article) Object.assign(article, { translate_state: job.status === 'running' ? 'running' : 'queued', translate_error: null });
+      } catch (error) {
+        failures.push(`${titles.get(id)}: ${messageOf(error)}`);
+      }
+    }
+    sending = false;
+    selected.clear();
+    report(bulkStatus, failures.length
+      ? `번역 요청 성공 ${targets.length - failures.length}건 · 실패 ${failures.length}건\n${failures.join('\n')}`
+      : `${targets.length}건의 번역을 요청했습니다. 다시 검색하면 진행 상태가 갱신됩니다.`, failures.length > 0);
+    show();
+  };
+
   async function load(path) {
-    const button = form?.querySelector('button');
-    if (button) button.disabled = true;
+    const buttons = [...(form?.querySelectorAll('button') ?? [])];
+    buttons.forEach((button) => { button.disabled = true; });
     articles = undefined;
+    selected.clear();
+    bulk.hidden = true;
+    if (!sending) report(bulkStatus, '');
     table.hidden = true;
     count.textContent = '';
     report(status, '기사 목록을 불러오는 중입니다.');
@@ -132,7 +219,7 @@ export async function articleList(container, kind, signal, query) {
     } catch (error) {
       if (!signal.aborted) report(status, messageOf(error), true);
     } finally {
-      if (button) button.disabled = false;
+      buttons.forEach((button) => { button.disabled = false; });
     }
   }
 
@@ -147,6 +234,10 @@ export async function articleList(container, kind, signal, query) {
       history.replaceState(null, '', settings.size ? `#/?${settings}` : '#/');
       show();
     }
+    container.querySelector('.today-button').onclick = () => {
+      form.elements.from.value = form.elements.to.value = koreanDate();
+      form.requestSubmit();
+    };
     statusFilter.onchange = updateResults;
     dateOrder.onchange = updateResults;
     form.onsubmit = (event) => {
