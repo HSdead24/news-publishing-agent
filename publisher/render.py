@@ -34,6 +34,7 @@ def strip_dangerous(soup: BeautifulSoup) -> None:
                 del tag.attrs[attr]
 
 
+CAPTION_MARK = "▲"  # 게시글에서 캡션을 본문과 구분하는 표시. 웹앱 미리보기(style.css)와 맞춘다
 MARKER = re.compile(r"<!--\s*sogang-news-agent:article_id=(\w+);version=(\d+)\s*-->")
 
 
@@ -58,6 +59,11 @@ def plain_title(title: str) -> str:
     return BeautifulSoup(title, "html.parser").get_text().strip()
 
 
+def caption_text(text: str) -> str:
+    """캡션 비교용: 앞의 ▲ 표시와 공백을 뺀 글자."""
+    return text.strip().removeprefix(CAPTION_MARK).strip()
+
+
 def render_content(article_id: str, version: int, body: str, media: dict[str, MediaRef]) -> str:
     if "data-confirm-id" in body:
         raise PublishError("not_approved", "본문에 담당자 확인이 필요한 표시가 남아 있어 게시할 수 없습니다.")
@@ -71,7 +77,8 @@ def render_content(article_id: str, version: int, body: str, media: dict[str, Me
         cap = fig.find("figcaption")
         caption = cap.decode_contents() if cap else ""
         alt = html.escape(cap.get_text().strip(), quote=True) if cap else ""
-        figcaption = f'<figcaption class="wp-element-caption">{caption}</figcaption>' if caption else ""
+        mark = "" if not caption or cap.get_text().strip().startswith(CAPTION_MARK) else f"{CAPTION_MARK} "
+        figcaption = f'<figcaption class="wp-element-caption">{mark}{caption}</figcaption>' if caption else ""
         link = (fig.get("data-link") or "").strip()
         link = link if link.lower().startswith(("http://", "https://")) else ""  # 사진이 링크로 감싸져 있던 경우
         img = f'<img src="{html.escape(ref.url, quote=True)}" alt="{alt}" class="wp-image-{ref.id}">'

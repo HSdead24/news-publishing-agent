@@ -26,6 +26,7 @@ Node.js와 Python 3.11이 설치된 PC의 PowerShell에서 저장소 루트로 �
 
 ```powershell
 py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
