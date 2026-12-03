@@ -126,6 +126,15 @@ class WordPressClient:
                 return None
             raise
 
+    def list_posts(self, post_ids: list[int], timeout: float = 8.0) -> list[dict]:
+        """여러 글의 상태를 한 번에 조회한다(최대 100개). 휴지통·비공개 글도 포함하고, 영구 삭제된 글은 빠진다."""
+        items = self._request("GET", "posts", timeout=timeout, params={
+            "include": ",".join(map(str, post_ids)), "status": "publish,future,draft,pending,private,trash",
+            "context": "edit", "per_page": 100, "_fields": "id,slug,status"})
+        if not isinstance(items, list):
+            raise PublishError("bad_response", "WordPress의 글 목록 응답을 읽지 못했습니다.")
+        return items
+
     def create_post(self, payload: dict) -> dict:
         return self._request("POST", "posts", json=payload)
 

@@ -54,6 +54,13 @@ CREATE TABLE IF NOT EXISTS publish_log (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_publish_article ON publish_log (article_id, version);
+CREATE TABLE IF NOT EXISTS approved_articles (
+    article_id TEXT NOT NULL,
+    version    INTEGER NOT NULL,
+    payload    TEXT NOT NULL,          -- 게시 요청으로 받은 승인본(ApprovedArticle) JSON: '다시 게시'에 쓴다
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (article_id, version)
+);
 CREATE TABLE IF NOT EXISTS confirmed_terms (
     term_ko      TEXT PRIMARY KEY,     -- 담당자가 영문명을 확인한 명칭 (직제기구표와 별개)
     en           TEXT NOT NULL,
@@ -246,6 +253,24 @@ class Store:
             c.execute("INSERT INTO publish_log (article_id,version,status,payload,created_at) "
                       "VALUES (?,?,?,?,?)",
                       (article_id, version, status, json.dumps(payload, ensure_ascii=False), now_kst()))
+
+    def save_approved(self, article_id: str, version: int, payload: dict) -> None:
+        with self._conn() as c:
+            c.execute("INSERT OR REPLACE INTO approved_articles (article_id,version,payload,created_at) VALUES (?,?,?,?)",
+                      (article_id, version, json.dumps(payload, ensure_ascii=False), now_kst()))
+
+    def get_approved(self, article_id: str, version: int) -> dict | None:
+        with self._conn() as c:
+            row = c.execute("SELECT payload FROM approved_articles WHERE article_id=? AND version=?",
+                            (article_id, version)).fetchone()
+        return json.loads(row["payload"]) if row else None
+
+    def latest_success(self, article_id: str) -> dict | None:
+        """마지막으로 성공한 게시의 PublishResult."""
+        with self._conn() as c:
+            row = c.execute("SELECT payload FROM publish_log WHERE article_id=? AND status='success' "
+                            "ORDER BY id DESC LIMIT 1", (article_id,)).fetchone()
+        return json.loads(row["payload"]) if row and row["payload"] else None
 
     def last_publish(self, article_id: str, version: int) -> dict | None:
         with self._conn() as c:

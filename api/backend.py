@@ -9,6 +9,7 @@ from collections import Counter
 from datetime import date, datetime
 
 from collector.parser import CONFIG_BY_BOARD
+from common.config import ConfigError
 from common.logging import get_logger
 from common.models import ApprovedArticle, Board, Draft, PublishResult
 from common.store import KST
@@ -137,6 +138,7 @@ class LiveBackend:
             raise NotFound(f"기사 {article_id}를 찾을 수 없습니다. 먼저 기간 검색으로 기사를 찾으세요.")
         latest = self.svc.store.latest_publish(article_id)
         job = self.svc.jobs.latest("translate", article_id)
+        republishable = bool(latest) and self._approved(article_id, latest["payload"].get("version")) is not None
         return {"article_id": row["article_id"], "url": row["url"], "board": row["board"],
                 "published_date": row["published_date"], "title_ko": row["title_ko"], "status": row["status"],
                 "source": row["source"], "first_seen_at": row["first_seen_at"], "updated_at": row["updated_at"],
@@ -144,6 +146,7 @@ class LiveBackend:
                 "confirm_count": self.svc.store.draft_confirm_counts().get(article_id),
                 "translate_job": job.public() if job else None,
                 "last_publish": latest["payload"] if latest else None,
+                "republishable": republishable,
                 **publish_state(self.is_publishing(article_id), latest)}
 
     def start_translate(self, article_id: str, force: bool, skip_proofread: bool, scenario: str | None,
@@ -178,6 +181,7 @@ class LiveBackend:
 
     def publish(self, approved: ApprovedArticle, scenario: str | None) -> PublishResult:
         aid = approved.article_id
+        self.svc.store.save_approved(aid, approved.version, approved.model_dump(mode="json"))
         with self._publishing_lock:
             self._publishing[aid] += 1
         try:
@@ -185,6 +189,34 @@ class LiveBackend:
         finally:
             with self._publishing_lock:
                 self._publishing[aid] -= 1
+
+    def _approved(self, article_id: str, version: int | None) -> dict | None:
+        return self.svc.store.get_approved(article_id, version) if version else None
+
+    def republish(self, article_id: str) -> PublishResult:
+        """마지막으로 시도한 승인본을 그대로 다시 게시한다. 번역·교정은 다시 하지 않는다."""
+        latest = self.svc.store.latest_publish(article_id)
+        if not latest:
+            raise NotFound("게시 기록이 없습니다.")
+        approved = self._approved(article_id, latest["payload"].get("version"))
+        if not approved:
+            raise NotFound("서버에 저장된 승인본이 없습니다. 이 기사를 승인했던 브라우저에서 다시 게시해 주세요.")
+        return self.publish(ApprovedArticle.model_validate(approved), None)
+
+    def post_status(self, article_ids: list[str]) -> dict[str, dict]:
+        """게시에 성공한 기사의 글이 WordPress에 남아 있는지 확인한다. 게시 기록이 없는 기사는 결과에서 빠진다."""
+        latest = self.svc.store.latest_publishes()
+        targets = {aid: latest[aid]["payload"] for aid in dict.fromkeys(article_ids)
+                   if aid in latest and latest[aid]["status"] == "success" and not self.is_publishing(aid)}
+        if not targets:
+            return {}
+        try:
+            found = self.svc.publisher_factory().post_statuses({a: p["post_id"] for a, p in targets.items()})
+        except ConfigError as e:
+            log.warning("게시 상태를 확인하지 못했습니다: %s", e)
+            found = {a: {"state": "unknown", "post_status": None} for a in targets}
+        return {a: {**found[a], "version": p["version"], "republishable": self._approved(a, p["version"]) is not None}
+                for a, p in targets.items()}
 
     def last_publish(self, article_id: str, version: int | None) -> PublishResult:
         row = self.svc.store.last_publish(article_id, version) if version else self.svc.store.latest_publish(article_id)
@@ -322,6 +354,7 @@ class SampleBackend:
         return {**item, "source": "search", "updated_at": None, "has_draft": article_id in self._drafts,
                 "translate_job": job.public() if job else None,
                 "last_publish": self._publishes.get(article_id),
+                "republishable": article_id in self._publishes,
                 **publish_state(False, self._sample_publish(article_id, item.get("status", "collected")))}
 
     def start_translate(self, article_id, force, skip_proofread, scenario, redo_proofread=False):
@@ -355,6 +388,24 @@ class SampleBackend:
             self._publishes[approved.article_id] = r
             self._publish_ids[approved.article_id] = self._publish_ids.get(approved.article_id, 0) + 1
         return PublishResult.model_validate(r)
+
+    def republish(self, article_id):
+        previous = self._publishes.get(article_id)
+        if not previous:
+            raise NotFound("서버에 저장된 승인본이 없습니다. 이 기사를 승인했던 브라우저에서 다시 게시해 주세요.")
+        return self.publish(ApprovedArticle(article_id=article_id, version=previous["version"], title="sample",
+                                            body="<p>sample</p>"), None)
+
+    def post_status(self, article_ids):
+        """샘플 모드는 WordPress가 없어 게시한 글이 모두 남아 있는 것으로 답한다."""
+        statuses = {a["article_id"]: a.get("status", "collected") for a in sample.article_list()}
+        out = {}
+        for aid in article_ids:
+            publish = self._sample_publish(aid, statuses.get(aid, "collected"))
+            if publish and publish["status"] == "success":
+                out[aid] = {"state": "published", "post_status": "publish", "version": publish["payload"].get("version"),
+                            "republishable": aid in self._publishes}
+        return out
 
     def _sample_publish(self, article_id: str, status: str) -> dict | None:
         result = self._publishes.get(article_id)

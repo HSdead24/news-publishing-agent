@@ -66,10 +66,16 @@ class FakeWP:
         if path == "categories" and req.method == "POST":
             self.cats[body["slug"]] = self._id()
             return httpx.Response(201, json={"id": self.cats[body["slug"]]})
+        if path == "posts" and req.method == "GET" and "include" in q:   # 여러 글의 상태를 한 번에 조회
+            if self.lookup_fail:
+                return httpx.Response(500, json={"code": "x", "message": "db down"})
+            ids, wanted = {int(i) for i in q["include"].split(",")}, q["status"].split(",")
+            return httpx.Response(200, json=[{"id": p["id"], "slug": p["slug"], "status": p["status"]}
+                                             for p in self.posts if p["id"] in ids and p["status"] in wanted])
         if path == "posts" and req.method == "GET":
             if self.lookup_fail:
                 return httpx.Response(500, json={"code": "x", "message": "db down"})
-            found = [p for p in self.posts if p["slug"] == q.get("slug")]  # 먼저 조회하고
+            found = [p for p in self.posts if p["slug"] == q.get("slug") and p["status"] != "trash"]  # 먼저 조회하고
             if self.slow_lookup:
                 time.sleep(self.slow_lookup)  # 응답이 늦게 도착한다 → 그 사이 다른 요청이 글을 만들 수 있다(경합)
             return httpx.Response(200, json=found)
@@ -91,7 +97,8 @@ class FakeWP:
             return httpx.Response(201, json=post)
         if re.fullmatch(r"posts/\d+", path) and req.method == "POST":
             p = next(p for p in self.posts if p["id"] == int(path.split("/")[1]))
-            p.update({"title": {"raw": body["title"]}, "content": {"raw": body["content"]}, "status": body["status"]})
+            p.update({"title": {"raw": body["title"]}, "content": {"raw": body["content"]}, "status": body["status"],
+                      "slug": body["slug"]})
             return httpx.Response(200, json=p)
         return httpx.Response(404, json={"code": "rest_no_route", "message": "no route"})
 

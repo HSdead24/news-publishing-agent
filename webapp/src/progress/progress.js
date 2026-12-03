@@ -1,4 +1,5 @@
 import { request } from '../api/client.js';
+import { canRepublish, checkPosts, confirmRepublish, missingNote, noApprovedNote, republish } from '../review/republish.js';
 import { publishState, recordFor } from '../review/storage.js';
 import { boards, escapeHtml as e, httpUrl, koreanTime, messageOf, report } from '../ui.js';
 
@@ -8,6 +9,7 @@ const states = {
   translate_failed: ['번역 실패', 'red'], interrupted: ['번역 중단', 'red'],
   review: ['승인 대기', 'blue'], publishing: ['게시 중', 'amber'], publish_failed: ['게시 실패', 'red'],
   publish_unknown: ['게시 결과 확인 필요', 'amber'], published: ['게시 완료', 'green'],
+  missing: ['홈페이지에 없음', 'red'],
 };
 // [주소의 stage 값, 버튼 글자, 해당 상태, 비었을 때 안내]
 const groups = [
@@ -15,7 +17,7 @@ const groups = [
   ['translating', '번역 중', ['queued', 'running'], '번역 중인 기사가 없습니다.'],
   ['review', '승인 대기', ['review', 'publishing'], '승인 대기 중인 기사가 없습니다.'],
   ['published', '게시 완료', ['published'], '확인할 게시 완료 기사가 없습니다.'],
-  ['problem', '실패·확인 필요', ['translate_failed', 'interrupted', 'publish_failed', 'publish_unknown'], '실패했거나 확인이 필요한 기사가 없습니다.'],
+  ['problem', '실패·확인 필요', ['translate_failed', 'interrupted', 'publish_failed', 'publish_unknown', 'missing'], '실패했거나 확인이 필요한 기사가 없습니다.'],
 ];
 let lastHash = '#/progress';
 
@@ -26,17 +28,24 @@ export function progressHash() {
 
 // 승인·확인 항목은 브라우저에도 저장되므로, 서버에 아직 없는 내용은 브라우저 기록으로 보탠다.
 // 게시 상태는 list.js와 같은 기준(publishState)을 쓴다.
-function withLocalRecord(item) {
+function withLocalRecord(item, posts) {
   const record = recordFor(item.article_id);
   const busy = ['queued', 'running'].includes(item.state);
   const state = busy ? item.state
     : publishState(item.article_id, { publishing: item.state === 'publishing', publish: item.publish }) ?? item.state;
-  return {
+  const shown = {
     ...item,
     state,
     message: state === item.state ? item.message : state === 'publishing' ? null : record.result?.error,
     confirm_count: record.edited?.items.length ?? item.confirm_count,
   };
+  // 게시 완료 기사는 WordPress 확인 결과를 보탠다
+  const post = state === 'published' ? posts.get(item.article_id) : undefined;
+  if (post?.state === 'missing') {
+    const note = canRepublish(item.article_id, post) ? '' : ` ${noApprovedNote}`;
+    return { ...shown, state: 'missing', post, message: `${missingNote(post)}${note}` };
+  }
+  return post?.state === 'unknown' ? { ...shown, message: '홈페이지 확인 불가' } : shown;
 }
 
 function actions(item) {
@@ -46,10 +55,16 @@ function actions(item) {
   if (['translate_failed', 'interrupted'].includes(item.state)) {
     return `<button type="button" class="secondary" data-action="retry">다시 시도</button>${open('기사 열기')}`;
   }
+  const acknowledge = item.publish_id == null ? ''
+    : '<button type="button" class="secondary" data-action="acknowledge">확인 완료</button>';
+  if (item.state === 'missing') {
+    return `${canRepublish(item.article_id, item.post)
+      ? '<button type="button" class="secondary" data-action="republish">다시 게시</button>' : ''}${open('기사 열기')}${acknowledge}`;
+  }
   if (item.state !== 'published') return open('상세에서 확인');
   const url = httpUrl(item.post_url);
   return `${url ? `<a class="text-action" href="${e(url)}" target="_blank" rel="noopener noreferrer">게시글 보기 ↗</a>` : open('기사 열기')}
-    ${item.publish_id == null ? '' : '<button type="button" class="secondary" data-action="acknowledge">확인 완료</button>'}`;
+    ${acknowledge}`;
 }
 
 function renderRows(items) {
@@ -99,11 +114,14 @@ export async function progressList(container, signal, query) {
   let timer;
   let latest = 0;
   let notice = '';
+  const posts = new Map(); // WordPress 확인 결과
+  const checkedPosts = new Set(); // 자동 갱신 때마다 WordPress에 묻지 않는다
+  const view = () => articles.map((item) => withLocalRecord(item, posts));
   let stage = groups.some(([key]) => key === query.get('stage')) ? query.get('stage') : '';
 
   function show() {
     if (signal.aborted || !articles) return;
-    const all = articles.map(withLocalRecord);
+    const all = view();
     const [, , keys, emptyText] = groups.find(([key]) => key === stage);
     const items = all.filter((item) => keys.includes(item.state));
     const started = (item) => Date.parse(item.started_at) || 0;
@@ -146,10 +164,24 @@ export async function progressList(container, signal, query) {
       if (signal.aborted || sequence !== latest) return;
       report(status, messageOf(error), true);
     }
+    checkPublished();
     // 번역 중이거나 게시 중인 기사가 있을 때만 자동으로 갱신한다
-    if (articles?.map(withLocalRecord).some((item) => ['queued', 'running', 'publishing'].includes(item.state))) {
+    if (articles && view().some((item) => ['queued', 'running', 'publishing'].includes(item.state))) {
       timer = setTimeout(load, REFRESH_MS);
     }
+  }
+
+  // 목록을 먼저 보여 주고, 게시 완료 기사가 홈페이지에 남아 있는지는 뒤에 확인한다. (같은 게시 기록은 한 번만)
+  async function checkPublished() {
+    if (!articles) return;
+    const key = (item) => `${item.article_id}:${item.publish_id}`;
+    const targets = articles.filter((item) => item.state === 'published' && !checkedPosts.has(key(item)));
+    if (!targets.length) return;
+    targets.forEach((item) => checkedPosts.add(key(item)));
+    const found = await checkPosts(targets.map((item) => item.article_id));
+    if (signal.aborted) return;
+    for (const [id, post] of Object.entries(found)) posts.set(id, post);
+    show();
   }
 
   tbody.onclick = async (event) => {
@@ -158,10 +190,18 @@ export async function progressList(container, signal, query) {
     const id = button.closest('tr').dataset.id;
     const item = articles.find((entry) => entry.article_id === id);
     if (!item) return;
+    const post = posts.get(id);
+    if (button.dataset.action === 'republish' && (!post || !confirmRepublish(post))) return;
     button.disabled = true;
     notice = '';
     try {
-      if (button.dataset.action === 'retry') {
+      if (button.dataset.action === 'republish') {
+        const pending = republish(id, post);
+        show(); // '게시 중'으로 표시
+        const result = await pending;
+        posts.delete(id);
+        if (result.status !== 'success') notice = `${item.title_ko}: ${result.error}`;
+      } else if (button.dataset.action === 'retry') {
         await request(`/articles/${encodeURIComponent(id)}/translate`, { method: 'POST' });
       } else {
         await request(`/progress/${encodeURIComponent(id)}/acknowledge`, { method: 'POST', data: { publish_id: item.publish_id } });

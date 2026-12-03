@@ -642,6 +642,50 @@ def test_review_pending_matches_the_progress_review_list(live):
     assert live.client.get("/stats/today").json()["review_pending"] == len(review)
 
 
+# ═══ 게시 상태 확인 · 다시 게시 ════════════════════════════════════
+def test_post_status_and_republish_from_the_saved_approval(live):
+    _search(live, "921", "922")
+    _translate(live, "921")
+    assert _publish(live, "921")["status"] == "success"
+
+    def status():
+        return live.client.get("/post-status", params={"article_id": ["921", "922"]}).json()["statuses"]
+
+    assert status() == {"921": {"state": "published", "post_status": "publish", "version": 1, "republishable": True}}
+    publish_id = _progress(live)["921"]["publish_id"]
+    live.client.post("/progress/921/acknowledge", json={"publish_id": publish_id})
+    translations = live.store.get_stage("921", "translate")
+
+    live.wp.posts.clear()
+    assert status()["921"]["state"] == "missing"
+    again = live.client.post("/articles/921/republish").json()
+    assert again["status"] == "success" and again["version"] == 1 and len(live.wp.posts) == 1
+    assert status()["921"]["state"] == "published"
+    assert _progress(live)["921"]["state"] == "published"          # 확인 완료했던 기사도 다시 보인다
+    assert live.store.get_stage("921", "translate") == translations  # 다시 번역하지 않았다
+    assert live.client.get("/articles/921").json()["republishable"] is True
+
+
+def test_republish_needs_a_saved_approval(live):
+    _search(live, "923")
+    assert live.client.post("/articles/923/republish").status_code == 404
+    live.store.log_publish("923", 1, "success", {"article_id": "923", "version": 1, "status": "success", "post_id": 7})
+    assert live.client.get("/articles/923").json()["republishable"] is False   # 승인본을 저장하기 전에 게시한 기사
+    assert live.client.post("/articles/923/republish").status_code == 404
+
+
+def test_post_status_is_unknown_without_wordpress_settings(live):
+    _search(live, "924")
+    live.store.log_publish("924", 1, "success", {"article_id": "924", "version": 1, "status": "success", "post_id": 7})
+
+    def unconfigured():
+        raise ConfigError("WordPress 설정이 없습니다.")
+
+    live.svc.publisher_factory = unconfigured
+    found = live.client.get("/post-status", params={"article_id": "924"}).json()["statuses"]
+    assert found["924"]["state"] == "unknown"
+
+
 # ═══ 작업 관리 ════════════════════════════════════════════════════
 def test_job_manager_does_not_start_duplicate_running_job():
     jm = JobManager()

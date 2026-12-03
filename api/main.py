@@ -202,6 +202,19 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     def publish_result(article_id: str, version: int | None = Query(None, description="생략하면 가장 최근")):
         return backend.last_publish(article_id, version)
 
+    @app.post("/articles/{article_id}/republish", tags=["게시"], response_model=PublishResult,
+              summary="서버에 저장된 승인본으로 다시 게시 (삭제·비공개된 글, 실패한 게시)")
+    def republish(article_id: str):
+        """번역·교정은 다시 하지 않습니다. 휴지통·비공개·임시글이면 그 글을 덮어써 다시 공개하고, 영구 삭제됐으면 새로 만듭니다.
+        서버에 승인본이 없으면 404이고, 그때는 승인했던 브라우저가 `/publish`로 보냅니다."""
+        return backend.republish(article_id)
+
+    @app.get("/post-status", tags=["게시"], summary="게시한 글이 홈페이지에 남아 있는지 확인")
+    def post_status(article_id: list[str] = Query(..., max_length=500, description="기사 번호 (여러 개)")):
+        """`state`: published(공개 중) · missing(삭제·휴지통·비공개·임시글, `post_status`로 구분) · unknown(WordPress에 확인 불가).
+        게시에 성공한 적이 없는 기사는 결과에 없습니다."""
+        return {"statuses": backend.post_status(article_id)}
+
     # --- 진행상황 ----------------------------------------------
     @app.get("/progress", tags=["진행상황"], summary="번역을 시작한 모든 기사의 현재 상태 (날짜 제한 없음)")
     def progress():

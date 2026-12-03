@@ -4,6 +4,7 @@ import { progressHash } from '../progress/progress.js';
 import { confirmTerm } from '../glossary/confirmed-terms.js';
 import { escapeHtml as e, httpUrl, messageOf, report, setNavigationGuard } from '../ui.js';
 import { cleanHtml, linkPhotos, markStructure, photoStructure } from './html.js';
+import { canRepublish, checkPosts, confirmRepublish, missingNote, noApprovedNote, republish } from './republish.js';
 import { lockArticle, recordFor, sendingArticles, updateRecord } from './storage.js';
 
 const steps = ['collect', 'translate', 'proofread', 'assemble'];
@@ -93,7 +94,8 @@ export async function review(container, id, signal, fromProgress = false) {
       if (signal.aborted) return;
     }
   }
-  const displayedResult = detail?.last_publish;
+  let displayedResult = detail?.last_publish;
+  let post; // 게시한 글이 홈페이지에 남아 있는지 확인한 결과
   let edit;
   let busy = false;
   let cleanupEditor;
@@ -373,6 +375,7 @@ export async function review(container, id, signal, fromProgress = false) {
     }
 
     showItems();
+    decorateResult();
     container.querySelector('#redo')?.addEventListener('click', () => {
       if (busy) return;
       if (current.edited || title.innerHTML !== originalTitle.innerHTML || body.innerHTML !== originalBody.innerHTML) {
@@ -430,6 +433,8 @@ export async function review(container, id, signal, fromProgress = false) {
     const visibleTitle = container.querySelector('#preview-title');
     const visibleBody = container.querySelector('#preview-body');
     linkPhotos(visibleBody);
+
+    decorateResult();
 
     async function send(retry) {
       if (busy) return;
@@ -501,6 +506,65 @@ export async function review(container, id, signal, fromProgress = false) {
     container.querySelector('#back-to-editor').onclick = () => editor();
     container.querySelector('#approve-publish').onclick = () => send(false);
     container.querySelector('#retry-publish')?.addEventListener('click', () => send(true));
+  }
+
+  // 게시 결과 상자에 '홈페이지에 없음'·[다시 게시]를 덧붙인다. 화면을 다시 그릴 때마다 부른다.
+  function decorateResult() {
+    const box = container.querySelector('.result');
+    if (!box || box.querySelector('.republish, .post-note')) return;
+    const shown = recordFor(id).result || displayedResult;
+    if (!shown) return;
+    const note = (text) => box.insertAdjacentHTML('beforeend', `<span class="post-note">${e(text)}</span>`);
+    let target;
+    if (shown.status === 'success') {
+      if (post?.state === 'unknown') note('홈페이지 게시 상태를 확인하지 못했습니다.');
+      if (post?.state !== 'missing' || post.version !== shown.version) return;
+      box.classList.replace('success', 'failure');
+      box.querySelector('strong').textContent = `홈페이지에 없음 · 승인본 v${shown.version}`;
+      box.querySelector('a')?.remove();
+      note(missingNote(post));
+      if (!canRepublish(id, post)) {
+        note(noApprovedNote);
+        return;
+      }
+      target = post;
+    } else {
+      // 이 브라우저에 승인본이 없으면 '게시 재시도' 대신 서버의 승인본으로 다시 게시한다
+      if (!detail?.republishable || recordFor(id).approved?.version === shown.version) return;
+      target = { republishable: true, version: shown.version };
+    }
+    box.insertAdjacentHTML('beforeend', '<button type="button" class="secondary republish">다시 게시</button>');
+    const button = box.querySelector('.republish');
+    button.onclick = async () => {
+      if (busy || !confirmRepublish(target)) return;
+      busy = true;
+      button.disabled = true;
+      button.textContent = '게시 중…';
+      try {
+        const result = await republish(id, target);
+        detail = await request(path).catch(() => detail);
+        displayedResult = result;
+        post = undefined;
+        if (!signal.aborted && box.isConnected) box.outerHTML = publishResultMarkup(result, null);
+      } catch (error) {
+        if (!signal.aborted) {
+          button.disabled = false;
+          button.textContent = '다시 게시';
+          box.querySelector('.post-error')?.remove();
+          box.insertAdjacentHTML('beforeend', `<span class="post-error error">${e(messageOf(error))}</span>`);
+        }
+      } finally {
+        busy = false;
+      }
+    };
+  }
+
+  if (detail?.publish?.status === 'success') {
+    checkPosts([id]).then((found) => {
+      if (signal.aborted) return;
+      post = found[id];
+      decorateResult();
+    });
   }
 
   if (['queued', 'running'].includes(detail?.translate_job?.status)) translate({ job: detail.translate_job });

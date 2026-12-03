@@ -165,6 +165,7 @@ th.select-cell, td.select-cell { width: 1%; padding-right: 2px; }
 .notice p { margin: 2px 0 8px; }
 .watch-notice { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
 .watch-notice a { font-weight: 650; }
+.result .republish { margin-left: auto; }
 .connection, .progress-panel { padding: 24px; }
 .back-link { display: inline-block; margin-bottom: 12px; font-size: .87rem; font-weight: 650; }
 .steps { display: flex; flex-wrap: wrap; list-style: none; gap: 7px; padding: 0; margin: 20px 0; }

@@ -83,7 +83,7 @@ class Publisher:
         prior = self.store.last_publish(aid, ver)
         if prior and prior["status"] == PublishStatus.SUCCESS.value:
             post = self._safe(lambda: self.client.get_post(prior["payload"]["post_id"]))
-            if post and post.get("status") == "publish":
+            if post and post.get("status") == "publish" and post.get("slug") == post_slug(aid):
                 log.info("이미 게시된 승인본입니다: %s v%s", aid, ver)
                 return PublishResult.model_validate(prior["payload"])
 
@@ -96,7 +96,8 @@ class Publisher:
             payload["featured_media"] = next(iter(media.values())).id
         media_ids = [m.id for m in media.values()]
 
-        existing = self._stage("find_post", lambda: self.client.find_post(post_slug(aid)))
+        existing = self._stage("find_post", lambda: self.client.find_post(post_slug(aid))
+                               or self._previous_post(aid))
         try:
             post = (self.client.update_post(existing["id"], payload) if existing else self.client.create_post(payload))
         except PublishError as e:
@@ -104,6 +105,39 @@ class Publisher:
                 raise _tag("create_post", e)
             return self._recover(aid, ver, media_ids, e)
         return self._success(aid, ver, post, media_ids)
+
+    def _previous_post(self, aid: str) -> dict | None:
+        """슬러그로 못 찾은 글 중 전에 게시한 이 기사의 글. 휴지통에 있으면 슬러그가 바뀌므로 번호로 찾는다.
+        이 글을 갱신해야 나중에 휴지통에서 복원해 같은 기사가 두 개가 되는 일이 없다."""
+        prior = self.store.latest_success(aid)
+        post = self.client.get_post(prior["post_id"]) if prior and prior.get("post_id") else None
+        marker = parse_marker((post or {}).get("content", {}).get("raw", ""))
+        return post if marker and marker[0] == aid else None  # 번호가 다른 글에 다시 쓰였으면 건드리지 않는다
+
+    # --- 게시 상태 확인 ------------------------------------------
+    def post_statuses(self, post_ids: dict[str, int]) -> dict[str, dict]:
+        """{기사 번호: 글 번호} → {기사 번호: {"state": published|missing|unknown, "post_status"}}.
+        post_status는 WordPress의 상태(trash, private, draft …)이고 글이 없으면 None.
+        확인하지 못한 것(연결·로그인 실패, 시간 초과)은 삭제로 보지 않고 unknown으로 둔다."""
+        out: dict[str, dict] = {}
+        pairs = list(post_ids.items())
+        for start in range(0, len(pairs), 100):
+            chunk = pairs[start:start + 100]
+            try:
+                posts = {p["id"]: p for p in self.client.list_posts([post_id for _, post_id in chunk])}
+            except PublishError as e:
+                log.warning("게시 상태를 확인하지 못했습니다: %s", e)
+                out.update({aid: {"state": "unknown", "post_status": None} for aid, _ in chunk})
+                continue
+            for aid, post_id in chunk:
+                post = posts.get(post_id)
+                # 글 번호만 같고 다른 글일 수 있어(WordPress 초기화 등) 슬러그도 대조한다
+                if not post or post.get("slug") not in (post_slug(aid), f"{post_slug(aid)}__trashed"):
+                    out[aid] = {"state": "missing", "post_status": None}
+                else:
+                    out[aid] = {"state": "published" if post.get("status") == "publish" else "missing",
+                                "post_status": post.get("status")}
+        return out
 
     def _recover(self, aid: str, ver: int, media_ids: list[int], cause: PublishError) -> PublishResult:
         """글 생성 요청의 응답을 받지 못했을 때: WordPress에 글이 만들어졌는지 확인해 복구한다."""

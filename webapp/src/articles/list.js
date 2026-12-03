@@ -1,4 +1,5 @@
 import { currentMode, request } from '../api/client.js';
+import { canRepublish, checkPosts, confirmRepublish, missingNote, noApprovedNote, republish } from '../review/republish.js';
 import { publishState, recordFor } from '../review/storage.js';
 import { boards, escapeHtml as e, koreanDate, report, messageOf } from '../ui.js';
 
@@ -11,6 +12,7 @@ const statuses = {
   translated: ['1차 번역 완료', 'amber'], proofread: ['검토 대기', 'blue'],
   approved: ['승인 완료', 'blue'], publishing: ['게시 중', 'amber'], published: ['게시 완료', 'green'],
   publish_failed: ['게시 실패', 'red'], publish_unknown: ['게시 결과 확인 필요', 'amber'],
+  missing: ['홈페이지에 없음', 'red'],
 };
 
 // 번역·게시를 이미 했거나 번역 중인 기사는 다시 선택할 수 없다 (중복 실행 방지)
@@ -36,20 +38,33 @@ function updateDisplay(article) {
   };
 }
 
+// 게시 완료로 보이는 기사에 WordPress 확인 결과를 보탠다.
+function withPost(item, posts) {
+  const post = item.status === 'published' ? posts.get(item.article_id) : undefined;
+  if (post?.state === 'missing') return { ...item, status: 'missing', post };
+  return post?.state === 'unknown' ? { ...item, post } : item;
+}
+
 function renderRows(items, selected, sending) {
   return items.map((item) => {
     const [label, color] = statuses[item.status] || statuses.collected;
     const selectable = selectableStatuses.includes(item.status);
     const action = selectable ? '기사 열기' : ['translating', 'publishing'].includes(item.status) ? '진행 보기' : '검토하기';
     const reason = item.status === 'translate_failed' ? item.translate_error : '';
+    const note = item.status === 'missing'
+      ? `${missingNote(item.post)}${canRepublish(item.article_id, item.post) ? '' : ` ${noApprovedNote}`}`
+      : item.post?.state === 'unknown' ? '홈페이지 확인 불가' : '';
     return `<tr>
       <td class="select-cell"><input type="checkbox" value="${e(item.article_id)}" aria-label="${e(item.title_ko)} 선택"
         ${selected.has(item.article_id) ? 'checked' : ''} ${selectable && !sending ? '' : 'disabled'}></td>
       <td class="article-title"><a href="#/articles/${e(item.article_id)}">${e(item.title_ko)}</a></td>
       <td>${e(boards[item.board] || item.board || '—')}</td><td>${e(item.published_date || '—')}</td>
-      <td><span class="pill ${color}" ${reason ? `title="${e(reason)}"` : ''}>${label}</span></td>
+      <td><span class="pill ${color}" ${reason ? `title="${e(reason)}"` : ''}>${label}</span>
+        ${note ? `<small class="row-note">${e(note)}</small>` : ''}</td>
       <td>${item.confirm_count > 0 ? `<span class="pill amber">${e(item.confirm_count)}건</span>` : '—'}</td>
-      <td><a class="text-action" href="#/articles/${e(item.article_id)}">${action} <span aria-hidden="true">→</span></a></td>
+      <td><div class="row-actions">${item.status === 'missing' && canRepublish(item.article_id, item.post)
+        ? `<button type="button" class="secondary" data-republish="${e(item.article_id)}">다시 게시</button>` : ''}
+        <a class="text-action" href="#/articles/${e(item.article_id)}">${action} <span aria-hidden="true">→</span></a></div></td>
     </tr>`;
   }).join('');
 }
@@ -125,6 +140,8 @@ export async function articleList(container, kind, signal, query) {
   let articles;
   let sending = false;
   let publishTimer;
+  const posts = new Map(); // WordPress 확인 결과
+  const checkedPosts = new Set();
 
   function updateSelection() {
     const boxes = [...tbody.querySelectorAll('input[type=checkbox]')]
@@ -139,7 +156,7 @@ export async function articleList(container, kind, signal, query) {
 
   function show() {
     if (signal.aborted || !articles) return;
-    let items = articles.map(updateDisplay);
+    let items = articles.map((article) => withPost(updateDisplay(article), posts));
     if (search) {
       const selectedStatus = statusFilter.value;
       if (selectedStatus) items = items.filter((item) => item.status === selectedStatus);
@@ -160,7 +177,42 @@ export async function articleList(container, kind, signal, query) {
       : articles.length ? '선택한 처리 상태에 해당하는 기사가 없습니다.' : '표시할 기사가 없습니다.';
     report(status, items.length ? '' : empty);
     watchPublishing();
+    checkPublished();
   }
+
+  // 목록을 먼저 보여 주고, 게시 완료 기사가 홈페이지에 남아 있는지는 뒤에 한 번만 확인한다.
+  async function checkPublished() {
+    const ids = articles.map(updateDisplay)
+      .filter((item) => item.status === 'published' && !checkedPosts.has(item.article_id)).map((item) => item.article_id);
+    if (!ids.length) return;
+    ids.forEach((id) => checkedPosts.add(id));
+    const found = await checkPosts(ids);
+    if (signal.aborted) return;
+    for (const [id, post] of Object.entries(found)) posts.set(id, post);
+    if (Object.values(found).some((post) => post.state !== 'published')) show();
+  }
+
+  tbody.onclick = async (event) => {
+    const button = event.target.closest('button[data-republish]');
+    if (!button) return;
+    const id = button.dataset.republish;
+    const post = posts.get(id);
+    const article = articles?.find((item) => item.article_id === id);
+    if (!post || !article || !confirmRepublish(post)) return;
+    report(bulkStatus, '');
+    const pending = republish(id, post);
+    show(); // '게시 중'으로 표시
+    try {
+      const result = await pending;
+      posts.delete(id);
+      article.publish = { version: result.version, status: result.status };
+      if (result.status === 'success') article.status = 'published';
+      else report(bulkStatus, `${article.title_ko}: ${result.error}`, true);
+    } catch (error) {
+      report(bulkStatus, `${article.title_ko}: ${messageOf(error)}`, true);
+    }
+    show();
+  };
 
   // 게시 중인 기사만 서버(내 서버)에 다시 물어 갱신한다. 서강대 홈페이지는 다시 검색하지 않는다.
   function watchPublishing() {
@@ -232,6 +284,8 @@ export async function articleList(container, kind, signal, query) {
     buttons.forEach((button) => { button.disabled = true; });
     articles = undefined;
     selected.clear();
+    posts.clear();
+    checkedPosts.clear();
     bulk.hidden = true;
     if (!sending) report(bulkStatus, '');
     table.hidden = true;
