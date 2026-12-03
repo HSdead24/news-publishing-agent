@@ -64,5 +64,6 @@ PC를 다시 켰다면 `wp.ps1 start`를 한 번 실행한다. (Docker Desktop�
 ## 구성
 - `docker-compose.yml`: WordPress 6(Apache) + MariaDB 11, 포트 8080, 사진 업로드 크기 64MB(`uploads.ini`)
 - `setup.sh`: 사이트 설치, 고유주소(`/%postname%/`), 게시판별 카테고리(Sogang News / Sogang People / Research), 게시 전용 계정(편집자 권한)과 애플리케이션 비밀번호
+- `mu-plugins/hide-duplicate-featured-image.php`: 게시할 때 첫 사진을 대표 이미지로 지정하는데, 기본 테마가 이를 본문 위에 한 번 더 보여 준다. 글 화면에서만, 본문에 같은 사진이 있을 때 숨긴다(대표 이미지 설정은 유지). 이미 띄운 WordPress에는 `start`를 한 번 실행하면 적용된다. 다른 WordPress에 연결할 때는 이 파일을 `wp-content/mu-plugins/`에 복사한다.
 - `wp.ps1`(Windows) / `wp.sh`(macOS·Linux): 위 명령들을 모은 스크립트
 - 비밀번호 파일 `.env.local`은 자동 생성되며 git에 올라가지 않는다.

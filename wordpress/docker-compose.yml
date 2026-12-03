@@ -39,6 +39,8 @@ services:
     volumes:
       - wp_data:/var/www/html
       - ./uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+      # 대표 이미지가 본문 첫 사진과 겹쳐 두 번 보이는 것을 막는다
+      - ./mu-plugins/hide-duplicate-featured-image.php:/var/www/html/wp-content/mu-plugins/hide-duplicate-featured-image.php:ro
 
   # 최초 1회 설정(설치, 고유주소, 카테고리, 게시 전용 계정). `wp.ps1 setup`이 실행한다.
   wpcli:
