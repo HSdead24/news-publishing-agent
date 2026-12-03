@@ -92,7 +92,7 @@ async function translate(id, onProgress) {
 
 **확인 필요 표시는 두 단계로 보여 주길 권합니다**: ① 기사 목록·상단에는 "확인 필요 (N)" = **확인할 항목이 있는 기사 수**(`GET /stats/today`의 `needs_confirmation`), 각 기사 행에는 항목 수(`confirm_count`) ② 기사에 들어가면 항목 하나하나(`confirm_items`)와 본문의 표시. 서버의 개수는 **초안이 만들어질 때의 값**이므로, 담당자가 해결한 항목은 웹앱이 빼고 보여 주세요.
 
-초안의 `confirm_items`는 **담당자가 확인해야 하는 명칭**이고 항목마다 `label`(담당자에게 그대로 보여 줄 문장)이 있습니다. `reason`(`not_in_glossary` 등)은 화면 분기용 코드이니 **화면에 그대로 내지 마세요.** 공식 영문명의 근거가 있으면(예: 서강대 건물) `source_url`에 출처 주소가 있으니 "출처 보기" 링크로 보여 주세요. 담당자가 확정하면 아래 `POST /confirmed-terms`로 저장해 다음 기사부터 다시 묻지 않게 하세요. 본문(`body_en`)·제목(`title_en`)에서는 `<mark data-confirm-id="c1">…</mark>`로 표시됩니다. 확정하면 `mark`만 벗기고 목록에서 뺍니다. (`합의사항.md` 2-7, 6-8)
+초안의 `confirm_items`는 **담당자가 확인해야 하는 명칭**이고 항목마다 `label`(담당자에게 그대로 보여 줄 문장)이 있습니다. `reason`(`not_in_glossary` 등)은 화면 분기용 코드이니 **화면에 그대로 내지 마세요.** 공식 영문명의 근거가 있으면(예: 서강대 건물) `source_url`에 출처 주소가 있으니 "출처 보기" 링크로 보여 주세요. 담당자가 확정하면 아래 `POST /confirmed-terms`로 저장해 다음 기사부터 다시 묻지 않게 하세요. 본문(`body_en`)·제목(`title_en`)에서는 `<mark data-confirm-id="c1">…</mark>`로 표시됩니다. 확정하면 `mark`만 벗기고 목록에서 뺍니다. ([합의사항.md](collaboration/합의사항.md) 2-7, 6-8)
 
 ### 게시
 | 요청 | 설명 |
@@ -115,11 +115,11 @@ async function translate(id, onProgress) {
 | 요청 | 설명 |
 | --- | --- |
 | `GET /stats/today` | `{"date", "new_articles", "review_pending", "needs_confirmation", "confirm_items_total", "published_today", "publish_failed"}` |
-| `GET /watch/new?limit=50` | 감시가 새로 발견했고 아직 번역 대상으로 선택되지 않은 기사 목록(`status: collected`) |
+| `GET /watch/new?limit=50` | 감시가 새로 발견했고 아직 번역 대상으로 선택되지 않은 기사 목록(`status: collected`). `today=true`를 추가하면 최초 발견 시각이 KST 오늘인 기사만 조회 |
 | `GET /watch/status` | 게시판별 감시 시작 시각·마지막 확인·마지막 오류 |
 | `POST /watch/run` | 지금 한 번 확인 |
 
-집계의 정의(`합의사항.md` 8-6): `new_articles` = 감시가 발견했고 아직 번역을 시작하지 않은 기사 수 · `review_pending` = 이전 날짜 포함 교정이 끝나 검토를 기다리는 초안 수 · `needs_confirmation` = 그중 **담당자 확인 항목이 있는 기사 수**, `confirm_items_total` = 그 항목의 총 개수 · `published_today` = KST 오늘 게시에 성공한 **고유 기사 수** · `publish_failed` = 현재 게시 실패 상태인 기사 수. 웹앱이 승인 상태까지 포함해 직접 계산하려면 이 값은 참고만 하세요.
+집계의 정의([합의사항.md](collaboration/합의사항.md) 8-6): `new_articles` = 감시가 발견했고 아직 번역을 시작하지 않은 기사 수 · `review_pending` = 이전 날짜 포함 교정이 끝나 검토를 기다리는 초안 수 · `needs_confirmation` = 그중 **담당자 확인 항목이 있는 기사 수**, `confirm_items_total` = 그 항목의 총 개수 · `published_today` = KST 오늘 게시에 성공한 **고유 기사 수** · `publish_failed` = 현재 게시 실패 상태인 기사 수. 웹앱이 승인 상태까지 포함해 직접 계산하려면 이 값은 참고만 하세요.
 서버를 켜면 `WATCH_ENABLED=true`(기본)일 때 10분마다 자동으로 확인합니다.
 
 ### 교정 실패와 "교정 다시"
@@ -149,6 +149,16 @@ async function translate(id, onProgress) {
 | `POST /glossary/rollback` | `{"history_id": "..."}` 이전 용어표로 되돌리기(되돌리기 전 상태도 이력에 남음) |
 
 잘못된 파일(엑셀이 아님, `조직도` 시트 없음, 항목이 너무 적음)은 422 `glossary` 오류와 이유를 돌려줍니다. 업로드 파일은 보관되어 `apply`에서 같은 파일을 씁니다.
+
+### 인명 표기표
+
+| 요청 | 설명 |
+| --- | --- |
+| `GET /people` | 현재 인명 표기표 `{"source_file", "applied_at", "entries", "items": [{ko, en, title, source_url}]}`. 업로드 전에는 기본 표기표를 반환하며 `source_file`과 `applied_at`은 `null` |
+| `POST /people/preview` | `.xlsx` 업로드(multipart의 `file`). 응답은 `{"upload_id", "filename", "entries", "added", "removed", "changed": [{before, after}]}`. 같은 한글명과 직함을 한 항목으로 비교 |
+| `POST /people/apply` | `{"upload_id": "..."}`로 마지막 미리보기를 적용. 인명 표기표 전체를 교체하고 `GET /people`과 같은 형식으로 응답 |
+
+첫 번째 시트의 첫 행은 `한글명`, `영문명`, `구분용 직함`, `출처 URL` 순서입니다. 네 칸을 모두 텍스트로 입력합니다. 잘못된 입력이나 만료된 미리보기는 422 `glossary` 오류입니다. 적용한 표기표는 `DATA_DIR/people/people.json`에 남아 재시작 후에도 사용하며, 이후 번역에서 이름 옆 직함을 확인해 공식 표기를 적용합니다. 샘플 모드의 적용본은 `DATA_DIR/sample-people/people.json`에 별도로 저장됩니다.
 
 ## 웹앱이 맡는 것 / 서버가 맡는 것
 - **서버(GY)**: 수집, 번역·교정, 용어표, WordPress 게시와 그 상태·결과, 신규 기사 감시.

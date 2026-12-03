@@ -105,8 +105,9 @@ class LiveBackend:
         return {"enabled": self.svc.settings.watch_enabled, "interval_sec": self.svc.settings.watch_interval_sec,
                 "boards": out}
 
-    def watch_new(self, limit: int) -> list[dict]:
-        rows = self.svc.store.list_articles(status="collected", source="watch", limit=limit)
+    def watch_new(self, limit: int, today: bool = False) -> list[dict]:
+        seen_on = datetime.now(KST).date() if today else None
+        rows = self.svc.store.list_articles(status="collected", source="watch", limit=limit, seen_on=seen_on)
         return [{"article_id": r["article_id"], "url": r["url"], "board": r["board"],
                  "published_date": r["published_date"], "title_ko": r["title_ko"],
                  "first_seen_at": r["first_seen_at"], "status": r["status"]} for r in rows]
@@ -236,7 +237,7 @@ class SampleBackend:
                   for b in CONFIG_BY_BOARD}
         return {"enabled": True, "interval_sec": 600, "boards": boards}
 
-    def watch_new(self, limit):
+    def watch_new(self, limit, today=False):
         now = datetime.now(KST).isoformat(timespec="seconds")
         return [{k: a[k] for k in ("article_id", "url", "board", "published_date", "title_ko")}
                 | {"first_seen_at": now, "status": "collected"} for a in sample.article_list()[:2]][:limit]

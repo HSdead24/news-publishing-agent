@@ -14,7 +14,7 @@ from common.models import ArticleStatus, CollectedArticle, ConfirmItem, Draft
 from common.store import KST, Store
 from glossary.buildings import CampusBuildings
 from glossary.confirmed import ConfirmedTerms
-from glossary.people import PeopleDirectory
+from glossary.people import PEOPLE_PATH, PeopleDirectory, people_path
 from glossary.matcher import (Glossary, Match, hint_lines, merge_matches, missing_official_names, source_url,
                               unique_terms)
 
@@ -34,7 +34,7 @@ class TranslationPipeline:
         self.glossary = glossary or Glossary()
         self.confirmed = confirmed or ConfirmedTerms(self.store, self.glossary)  # 담당자가 이전에 확인한 명칭
         self.buildings = buildings or CampusBuildings()  # 서강대 공식 홈페이지의 건물 영문명
-        self.people = people or PeopleDirectory()  # 서강대 주요 인사의 공식 영문 표기(직함이 옆에 있을 때만)
+        self.people = people or PeopleDirectory(people_path(self.settings.data_dir), fallback=PEOPLE_PATH)
         self.batch_chars = batch_chars
 
     # --- 실행 -------------------------------------------------
@@ -45,9 +45,8 @@ class TranslationPipeline:
         doc = BodyDoc(article.body_html)
         segs = doc.segments
         ko_text = "\n".join([article.title_ko] + [plain_text(s.html) for s in segs])
-        matches = merge_matches(self.glossary.find(ko_text), self.confirmed.find(ko_text),
-                                self.buildings.find(ko_text) + self.people.find(ko_text))
-        hints = hint_lines(matches)
+        matches = merge_matches(self.glossary.find(ko_text), self.confirmed.find(ko_text), self.buildings.find(ko_text))
+        hints = hint_lines(matches) + self.people.hints(ko_text)
 
         tr = None if force else self.store.get_stage(aid, "translate")
         redo_proof = force or redo_proofread  # redo_proofread: 1차 번역은 두고 교정만 다시

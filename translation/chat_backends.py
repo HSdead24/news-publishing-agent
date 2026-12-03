@@ -26,13 +26,14 @@ class AnthropicChat:
         self.client, self.model, self.max_tokens = client, model, max_tokens
 
     @classmethod
-    def from_settings(cls, settings: Settings | None = None) -> "AnthropicChat":
-        s = require("ANTHROPIC_API_KEY", "CLAUDE_MODEL", settings=settings or get_settings())
+    def from_settings(cls, settings: Settings | None = None, *, api_key: str | None = None) -> "AnthropicChat":
+        s = require("CLAUDE_MODEL", settings=settings or get_settings())
+        key = api_key if api_key is not None else require("ANTHROPIC_API_KEY", settings=s).anthropic_api_key
         try:
             import anthropic
         except ImportError:
             raise TranslateError("setup", "anthropic 패키지가 없습니다. `pip install -r requirements.txt`를 실행하세요.")
-        return cls(anthropic.Anthropic(api_key=s.anthropic_api_key, max_retries=3, timeout=120.0), s.claude_model)
+        return cls(anthropic.Anthropic(api_key=key, max_retries=3, timeout=120.0), s.claude_model)
 
     def json(self, system: str, messages: list[dict], schema: dict, name: str) -> dict:
         tool = {"name": name, "description": f"Submit the result ({name}).", "input_schema": schema}
@@ -64,14 +65,16 @@ class OpenAICompatChat:
         self.client, self.model, self.label = client, model, label
 
     @classmethod
-    def openai(cls, settings: Settings | None = None) -> "OpenAICompatChat":
-        s = require("OPENAI_API_KEY", "OPENAI_MODEL", settings=settings or get_settings())
-        return cls(make_openai_client(s.openai_api_key), s.openai_model, "OpenAI")
+    def openai(cls, settings: Settings | None = None, *, api_key: str | None = None) -> "OpenAICompatChat":
+        s = require("OPENAI_MODEL", settings=settings or get_settings())
+        key = api_key if api_key is not None else require("OPENAI_API_KEY", settings=s).openai_api_key
+        return cls(make_openai_client(key), s.openai_model, "OpenAI")
 
     @classmethod
-    def gemini(cls, settings: Settings | None = None) -> "OpenAICompatChat":
-        s = require("GEMINI_API_KEY", "GEMINI_MODEL", settings=settings or get_settings())
-        return cls(make_openai_client(s.gemini_api_key, GEMINI_BASE_URL), s.gemini_model, "Gemini")
+    def gemini(cls, settings: Settings | None = None, *, api_key: str | None = None) -> "OpenAICompatChat":
+        s = require("GEMINI_MODEL", settings=settings or get_settings())
+        key = api_key if api_key is not None else require("GEMINI_API_KEY", settings=s).gemini_api_key
+        return cls(make_openai_client(key, GEMINI_BASE_URL), s.gemini_model, "Gemini")
 
     def json(self, system: str, messages: list[dict], schema: dict, name: str) -> dict:
         msgs = [{"role": "system", "content": system}] + messages

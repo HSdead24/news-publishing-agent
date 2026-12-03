@@ -5,7 +5,7 @@ LSJ가 확인하는 문서입니다. 작성: GY, 2026-12-03 오전. 같이 보�
 GY 담당 부분은 대부분 구현되었습니다. 아직 못 해 본 것은 유료 API 키가 필요한 **실제 번역·교정**뿐입니다. 담당자 웹앱이 호출할 HTTP 서버 `api/`도 만들었습니다(2026-12-03 오전).
 
 > ## ⚠️ LSJ 필독
-> 1. **API 샘플 모드**: `.env`에 `API_MODE=sample`을 넣고 `python -m api`를 켜면, 키 없이도 **샘플 응답으로 화면 전체를 만들 수 있습니다.** 이때는 실제 수집·번역·게시를 하지 않으며, 모든 응답의 `X-GY-Mode` 헤더로 모드를 알 수 있습니다. **시연 영상·제출물은 `API_MODE=live`로 만드세요.** 사용법은 [docs/api.md](docs/api.md).
+> 1. **API 샘플 모드**: `.env`에 `API_MODE=sample`을 넣고 `python -m api`를 켜면, 키 없이도 **샘플 응답으로 화면 전체를 만들 수 있습니다.** 이때는 실제 수집·번역·게시를 하지 않으며, 모든 응답의 `X-GY-Mode` 헤더로 모드를 알 수 있습니다. **시연 영상·제출물은 `API_MODE=live`로 만드세요.** 사용법은 [docs/api.md](../api.md).
 > 2. 먼저 답해 줄 항목: [합의사항.md](합의사항.md)의 **2-14, 6-8, 7-4, 8-6, 8-9**.
 
 ## 한눈에 보기
@@ -93,11 +93,11 @@ GY 담당 부분은 대부분 구현되었습니다. 아직 못 해 본 것은 �
 
 ### 오류 대응 점검 (2026-12-03)
 - 장애 상황에 대입해 약점을 찾아 고쳤습니다: **같은 기사 동시 게시 시 글 중복 생성**, 최신 글 뒤에 옛 승인본을 보낼 때의 혼동, **임의 파일이 WordPress에 올라갈 수 있던 보안 문제**, 승인본 HTML의 스크립트, 용어표 파일 문제, 잘못된 설정, 큰 사진(413), 큰 업로드. 자세한 내용은 [합의사항.md](합의사항.md) 10번.
-- 담당자용 오류 안내서: [docs/troubleshooting.md](docs/troubleshooting.md). 오류 종류별 원인·조치와 WordPress·수집·번역·용어표 문제 해결법.
+- 담당자용 오류 안내서: [docs/troubleshooting.md](../troubleshooting.md). 오류 종류별 원인·조치와 WordPress·수집·번역·용어표 문제 해결법.
 - **실서버 점검 도구** `python -m collector check`(읽기 전용, 약 25번 요청)를 만들었습니다. 2페이지 이후, 정렬, 날짜 경계, 게시판별 상세·사진을 확인합니다. **사용자 PC에서 한 번 실행해야 결과를 알 수 있습니다.**
 
 ### ⑥ API 서버 (`api/`) — 담당자 웹앱이 부르는 창구
-- FastAPI. `python -m api`로 켜면 `http://localhost:8000/docs`에 요청 목록과 시험 호출이 자동으로 생깁니다. 자세한 설명과 JS 예제는 [docs/api.md](docs/api.md).
+- FastAPI. `python -m api`로 켜면 `http://localhost:8000/docs`에 요청 목록과 시험 호출이 자동으로 생깁니다. 자세한 설명과 JS 예제는 [docs/api.md](../api.md).
 - 주요 주소: 기간 검색 `GET /articles`, 번역 시작 `POST /articles/{id}/translate`(작업 번호) → `GET /jobs/{번호}`(진행 상태) → `GET /articles/{id}/draft`, 게시 `POST /articles/{id}/publish`(재시도는 같은 요청), 플로팅 창 집계 `GET /stats/today`, 신규 기사 `GET /watch/new`, 용어표 `/glossary/*`.
 - 오류는 항상 `{"error": {"kind", "message"}}` 형식이고 `message`는 담당자에게 그대로 보여줄 수 있는 설명입니다.
 - **샘플 모드**(`API_MODE=sample`)에서는 실제 동작 없이 `contracts/` 샘플을 돌려주고 번역 진행 상태도 진짜처럼 바뀝니다. 실패 화면은 요청 헤더 `X-Sample-Scenario`로 시험합니다.

@@ -1,0 +1,76 @@
+# 서강 기사 편집실 플로팅 창
+
+macOS와 Windows에서 같은 소스로 실행한다. Node.js 22.12 이상이 필요하다. API와 웹앱, Electron을 각각 별도 터미널에서 실행한다.
+
+## macOS 샘플 실행
+
+저장소 루트에서 다음 명령을 사용한다. 백엔드 가상환경은 저장소 안내에 따라 준비한다.
+
+```sh
+API_MODE=sample .venv/bin/python -m api
+```
+
+```sh
+npm --prefix webapp ci
+npm --prefix webapp run dev
+```
+
+```sh
+npm --prefix electron ci
+npm --prefix electron start
+```
+
+## Windows 샘플 실행
+
+Node.js와 Python 3.11이 설치된 PC의 PowerShell에서 저장소 루트로 이동한다. 처음 한 번 가상환경을 만들고 백엔드 의존성을 설치한다.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+아래 세 블록을 각각 다른 PowerShell 터미널에서 실행한다. 설치는 처음 실행하거나 의존성이 바뀌었을 때 수행한다.
+
+```powershell
+$env:API_MODE = 'sample'
+.\.venv\Scripts\python.exe -m api
+```
+
+```powershell
+npm.cmd --prefix webapp ci
+npm.cmd --prefix webapp run dev
+```
+
+```powershell
+npm.cmd --prefix electron ci
+npm.cmd --prefix electron start
+```
+
+## 확인 항목
+
+- [ ] 앱을 열면 다른 창 위에 표시된다. 제목 영역을 끌어 옮기고, 가장자리나 모서리에서 창 크기를 바꿀 수 있다. 최소화한 창은 작업 표시줄이나 Dock에서 다시 열 수 있다.
+- [ ] ×를 누르면 Electron이 종료된다. FastAPI의 기사 감시와 브라우저의 웹앱은 계속 동작한다.
+- [ ] 샘플 모드가 표시되고 신규 기사 2건, 검토 대기 1건, 확인 필요 1건, 오늘 게시 완료 3건, 게시 실패 1건이 보인다. 마지막 갱신은 한국 시각이다.
+- [ ] **S**는 기사 검색을 연다. **신규 기사**는 신규 기사 탭을, **검토 대기**는 해당 상태 필터가 선택된 기사 검색을 기본 브라우저에서 연다.
+- [ ] API를 중지하면 다음 갱신 때 연결 끊김이 표시된다. 마지막 숫자와 시각이 남고, 서버를 다시 시작하면 집계가 갱신된다.
+
+API 주소 기본값은 `http://127.0.0.1:8000`, 웹앱 주소 기본값은 `http://127.0.0.1:5173`이다. 다른 주소를 사용하는 경우 Electron을 실행하는 터미널에서 각각 `EDITORIAL_API_URL`, `EDITORIAL_WEB_URL`을 설정한다.
+
+신규 기사는 KST 기준 오늘 발견한 목록 API로 확인한다. 이 API의 페이지 상한에 도달하면 `200+`를 표시한다. 검토 대기 집계에는 이전 날짜도 포함되며, 현재 웹앱 링크는 기사 검색의 기본 기간 또는 최근 선택한 기간에 해당하는 기사만 표시한다. 날짜 제한 없는 검토 대기 목록은 통합 항목이다.
+
+## 웹앱에서 최초 설치 및 연결
+
+macOS에서 저장소 루트에서 빌드한다. 이 명령은 Windows 64비트와 macOS Apple Silicon·Intel 패키지를 만들며, 웹앱의 초기 설정 메뉴가 사용하는 파일을 `webapp/public/desktop/`에 배치한다. 필요하면 명령 뒤에 `-- darwin-arm64`, `-- darwin-x64` 또는 `-- win32-x64`를 붙여 해당 파일만 갱신한다. 배포용 웹앱을 빌드하기 전에 이 단계를 실행한다.
+
+```sh
+npm --prefix electron ci
+npm --prefix electron run package-desktop
+npm --prefix webapp run build
+```
+
+1. **사용 설명서 → 화면별 기능 → 플로팅 창 → 초기 설정**에서 해당 운영체제용 배포 파일을 받는다.
+2. 압축을 풀고 앱을 한 번 실행한다. macOS는 `Sogang Editorial.app`을 응용 프로그램 폴더로 옮길 수 있다. Windows는 압축을 푼 폴더에서 `Sogang Editorial.exe`를 실행하고 폴더를 보존한다. 이 시제품에는 배포 인증서 서명과 Apple 공증이 적용되어 있지 않으므로 기관의 앱 설치 정책을 확인한다.
+3. 웹앱 상단의 **플로팅 창** 토글을 누르고, 브라우저가 앱 열기를 묻는 경우 승인한 뒤 Electron의 **연결**을 선택한다. 창 열림이 확인되면 초기 설정 항목이 숨겨진다.
+4. 같은 토글이나 창의 **×**로 종료하고, 토글로 다시 연다. 창이 열리지 않으면 **플로팅 창 설정 안내**에서 설치 상태를 확인하거나 **다시 연결**을 선택한다.
+
+기본 웹앱 주소는 `http://127.0.0.1:5173`이다. Electron은 이 웹앱 출처와 승인된 브라우저에서만 로컬 제어 요청을 받는다. 브라우저가 로컬 네트워크 접근을 묻는 경우 연결 확인에서 허용 여부를 선택한다. Electron을 종료하면 이 로컬 연결도 닫힌다. Windows 팀원은 첫 실행 시 앱 등록, 재실행, × 동작까지 확인한다.
