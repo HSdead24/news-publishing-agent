@@ -119,7 +119,7 @@ async function translate(id, onProgress) {
 | `GET /watch/status` | 게시판별 감시 시작 시각·마지막 확인·마지막 오류 |
 | `POST /watch/run` | 지금 한 번 확인 |
 
-집계의 정의([합의사항.md](collaboration/합의사항.md) 8-6): `new_articles` = 감시가 발견했고 아직 번역을 시작하지 않은 기사 수 · `review_pending` = 이전 날짜 포함 교정이 끝나 검토를 기다리는 초안 수 · `needs_confirmation` = 그중 **담당자 확인 항목이 있는 기사 수**, `confirm_items_total` = 그 항목의 총 개수 · `published_today` = KST 오늘 게시에 성공한 **고유 기사 수** · `publish_failed` = 현재 게시 실패 상태인 기사 수. 웹앱이 승인 상태까지 포함해 직접 계산하려면 이 값은 참고만 하세요.
+집계의 정의([합의사항.md](collaboration/합의사항.md) 8-6): `new_articles` = 감시가 발견했고 아직 번역을 시작하지 않은 기사 수 · `review_pending` = 이전 날짜 포함 게시를 시도하지 않은 초안 수(교정에 실패한 1차 번역 포함, `GET /progress`의 `review`와 같음) · `needs_confirmation` = 그중 **담당자 확인 항목이 있는 기사 수**, `confirm_items_total` = 그 항목의 총 개수 · `published_today` = KST 오늘 게시에 성공한 **고유 기사 수** · `publish_failed` = 현재 게시 실패 상태인 기사 수. 웹앱이 승인 상태까지 포함해 직접 계산하려면 이 값은 참고만 하세요.
 서버를 켜면 `WATCH_ENABLED=true`(기본)일 때 10분마다 자동으로 확인합니다.
 
 ### 교정 실패와 "교정 다시"

@@ -163,6 +163,8 @@ th.select-cell, td.select-cell { width: 1%; padding-right: 2px; }
 .error { color: var(--error); }
 .notice { background: #fff3dc; border: 1px solid #f0dfba; color: #694a19; border-radius: 9px; padding: 10px 15px; margin: 0 0 16px; }
 .notice p { margin: 2px 0 8px; }
+.watch-notice { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.watch-notice a { font-weight: 650; }
 .connection, .progress-panel { padding: 24px; }
 .back-link { display: inline-block; margin-bottom: 12px; font-size: .87rem; font-weight: 650; }
 .steps { display: flex; flex-wrap: wrap; list-style: none; gap: 7px; padding: 0; margin: 20px 0; }

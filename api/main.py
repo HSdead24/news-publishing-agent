@@ -232,7 +232,7 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
 
     @app.get("/stats/today", tags=["정기 감시"], summary="플로팅 창용 집계 (KST 기준 오늘)")
     def stats_today():
-        """`new_articles`: 감시가 발견했고 아직 번역 대상으로 선택되지 않은 기사 · `review_pending`: 이전 날짜를 포함한
+        """`new_articles`: 감시가 발견했고 아직 번역 대상으로 선택되지 않은 기사 · `review_pending`: 현재 진행상황의 승인 대기와 같은 기준으로, 이전 날짜를 포함한
         검토 대기 초안 · `published_today`: 오늘 게시에 성공한 고유 기사 수 · `publish_failed`: 게시 실패 기사 수."""
         return backend.stats()
 

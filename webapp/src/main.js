@@ -19,7 +19,8 @@ function route() {
     history.replaceState(null, '', activeHash || location.pathname + location.search);
     return;
   }
-  if (location.hash === '#/review') history.replaceState(null, '', '#/?status=proofread');
+  // 플로팅 창의 '검토 대기' 주소. 날짜 제한 없이 승인 대기 기사를 보여 준다.
+  if (location.hash === '#/review') history.replaceState(null, '', '#/progress?stage=review');
   activeHash = location.hash;
   activeView?.abort();
   activeView = new AbortController();
@@ -34,7 +35,7 @@ function route() {
 
   app.querySelectorAll('nav a').forEach((link) => {
     const selected = link.hash === '#/progress' ? progressPage || fromProgress
-      : link.hash === '#/' ? !glossaryPage && !watchPage && !guidePage && !progressPage && !fromProgress
+      : link.hash === '#/' ? !glossaryPage && !guidePage && !progressPage && !fromProgress
         : link.hash === location.hash;
     if (selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

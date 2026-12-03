@@ -67,13 +67,15 @@ function dateLength(from, to) {
 export async function articleList(container, kind, signal, query) {
   const search = kind === 'search';
   const filters = searchDefaults();
-  const title = search ? '기사 검색' : '신규 기사';
+  // '#/watch'(플로팅 창의 '신규 기사')는 기사 검색 화면에서 오늘 새로 발견한 기사만 보여 준다.
   const description = search ? '국문 기사를 찾아 영문 번역을 시작합니다.'
     : '<a href="https://www.sogang.ac.kr/ko/story/media-center" target="_blank" rel="noopener noreferrer">국문 기사</a>' +
-      '<span id="watch-interval">를 10분마다 확인합니다.</span> 한국 시각 기준 오늘 발견한 기사 중 번역을 시작하지 않은 기사를 표시합니다.';
+      '<span id="watch-interval">를 10분마다 확인합니다.</span>';
 
   container.innerHTML = `
-    <div class="page-heading"><div><h1>${title}</h1><p>${description}</p></div></div>
+    <div class="page-heading"><div><h1>기사 검색</h1><p>${description}</p></div></div>
+    ${search ? '' : `<div class="notice watch-notice"><span>한국 시각 기준 <strong>오늘 새로 발견한 기사</strong> 중 번역을 시작하지 않은 기사만 보고 있습니다.</span>
+      <a href="#/">전체 검색으로 돌아가기</a></div>`}
     ${search ? `<form id="search-form" class="panel filters" aria-label="기사 검색 조건">
       <fieldset><legend>원문 게시일 <small>KST</small></legend>
         <div class="dates"><label><span>시작일</span><input type="date" name="from" value="${e(filters.from)}" required></label>
@@ -87,7 +89,7 @@ export async function articleList(container, kind, signal, query) {
       <button type="submit">기사 검색</button>
     </form>` : ''}
     <section class="panel table-panel" aria-labelledby="result-heading">
-      <div class="section-heading"><h2 id="result-heading">${search ? '검색 결과' : '기사 목록'} <span id="result-count" aria-live="polite"></span></h2>
+      <div class="section-heading"><h2 id="result-heading">${search ? '검색 결과' : '오늘 새로 발견한 기사'} <span id="result-count" aria-live="polite"></span></h2>
         ${search ? `<div class="result-controls">
           <div><label for="status-filter">처리 상태</label><select id="status-filter"><option value="">전체</option>
             ${Object.entries(statuses).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}
@@ -154,7 +156,8 @@ export async function articleList(container, kind, signal, query) {
     [...tbody.rows].forEach((row, index) => { row.dataset.status = items[index].status; });
     bulk.hidden = !items.length && !bulkStatus.textContent;
     updateSelection();
-    const empty = search && articles.length ? '선택한 처리 상태에 해당하는 기사가 없습니다.' : '표시할 기사가 없습니다.';
+    const empty = !search ? '오늘 새로 발견한 기사가 없습니다.'
+      : articles.length ? '선택한 처리 상태에 해당하는 기사가 없습니다.' : '표시할 기사가 없습니다.';
     report(status, items.length ? '' : empty);
     watchPublishing();
   }
@@ -280,7 +283,8 @@ export async function articleList(container, kind, signal, query) {
     };
     form.requestSubmit();
   } else {
-    await Promise.all([load('/watch/new?today=true'), request('/watch/status').then((watch) => {
+    // 플로팅 창의 건수와 같도록 같은 조건·상한(200)으로 가져온다 (electron/main.cjs의 ARTICLE_LIMIT)
+    await Promise.all([load('/watch/new?today=true&limit=200'), request('/watch/status').then((watch) => {
       if (signal.aborted) return;
       const interval = container.querySelector('#watch-interval');
       const seconds = watch.interval_sec;

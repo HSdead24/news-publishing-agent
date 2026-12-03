@@ -629,6 +629,19 @@ def test_publishing_flag_is_cleared_when_publish_raises(live):
     assert live.client.get("/articles/902").json()["publishing"] is False
 
 
+def test_review_pending_matches_the_progress_review_list(live):
+    _search(live, "911", "912", "913")
+    for article_id in ("911", "912", "913"):
+        _translate(live, article_id)
+    with live.store._conn() as c:  # 912는 교정에 실패해 1차 번역만 있는 초안, 911은 오래전에 번역한 초안
+        c.execute("UPDATE articles SET status='translated' WHERE article_id='912'")
+        c.execute("UPDATE articles SET translate_started_at='2026-01-01T00:00:00+09:00' WHERE article_id='911'")
+    _publish(live, "913")
+    review = sorted(a for a, item in _progress(live).items() if item["state"] == "review")
+    assert review == ["911", "912"]
+    assert live.client.get("/stats/today").json()["review_pending"] == len(review)
+
+
 # ═══ 작업 관리 ════════════════════════════════════════════════════
 def test_job_manager_does_not_start_duplicate_running_job():
     jm = JobManager()

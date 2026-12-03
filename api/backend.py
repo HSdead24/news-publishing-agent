@@ -246,7 +246,8 @@ class LiveBackend:
         with_items = [counts[a] for a in waiting if counts.get(a, 0) > 0]
         return {"date": today,
                 "new_articles": st.count_articles("collected", source="watch", unrequested=True),
-                "review_pending": st.count_articles("proofread"),
+                # 플로팅 창에서 열리는 '승인 대기' 목록과 같은 기준 (교정에 실패한 1차 번역 초안 포함)
+                "review_pending": sum(item["state"] == "review" for item in self.progress()),
                 "needs_confirmation": len(with_items),           # 담당자 확인이 필요한 항목이 있는 기사 수
                 "confirm_items_total": sum(with_items),           # 그 기사들의 확인 항목 총 개수
                 "published_today": st.published_on(today),
