@@ -9,10 +9,20 @@ const states = {
   review: ['승인 대기', 'blue'], publish_failed: ['게시 실패', 'red'],
   publish_unknown: ['게시 결과 확인 필요', 'amber'], published: ['게시 완료', 'green'],
 };
+// [주소의 stage 값, 버튼 글자, 해당 상태, 비었을 때 안내]
 const groups = [
-  ['번역 중', ['queued', 'running']], ['승인 대기', ['review']], ['게시 완료', ['published']],
-  ['실패·확인 필요', ['translate_failed', 'interrupted', 'publish_failed', 'publish_unknown']],
+  ['', '전체', Object.keys(states), ''],
+  ['translating', '번역 중', ['queued', 'running'], '번역 중인 기사가 없습니다.'],
+  ['review', '승인 대기', ['review'], '승인 대기 중인 기사가 없습니다.'],
+  ['published', '게시 완료', ['published'], '확인할 게시 완료 기사가 없습니다.'],
+  ['problem', '실패·확인 필요', ['translate_failed', 'interrupted', 'publish_failed', 'publish_unknown'], '실패했거나 확인이 필요한 기사가 없습니다.'],
 ];
+let lastHash = '#/progress';
+
+/** 기사에서 돌아올 때 보던 단계와 정렬을 그대로 보여 주기 위한 주소 */
+export function progressHash() {
+  return lastHash;
+}
 
 // 승인·확인 항목은 브라우저에도 저장되므로, 서버에 아직 없는 내용은 브라우저 기록으로 보탠다.
 function withLocalRecord(item) {
@@ -65,7 +75,9 @@ export async function progressList(container, signal, query) {
         <div class="result-controls"><div><label for="progress-order">정렬</label><select id="progress-order">
           <option value="started">번역 시작순</option><option value="published">원문 게시일순</option></select></div></div>
       </div>
-      <ul class="progress-summary" hidden></ul>
+      <div class="progress-summary" role="group" aria-label="단계별 보기" hidden>
+        ${groups.map(([key, label]) => `<button type="button" data-stage="${key}" aria-pressed="false">${label} <strong></strong></button>`).join('')}
+      </div>
       <p class="feedback" id="progress-status" role="status">진행상황을 불러오는 중입니다.</p>
       <div class="table-scroll" hidden><table>
         <thead><tr><th scope="col">국문 제목</th><th scope="col">게시판</th><th scope="col">게시일</th><th scope="col">번역 시작</th>
@@ -85,18 +97,24 @@ export async function progressList(container, signal, query) {
   let timer;
   let latest = 0;
   let notice = '';
+  let stage = groups.some(([key]) => key === query.get('stage')) ? query.get('stage') : '';
 
   function show() {
     if (signal.aborted || !articles) return;
-    const items = articles.map(withLocalRecord);
+    const all = articles.map(withLocalRecord);
+    const [, , keys, emptyText] = groups.find(([key]) => key === stage);
+    const items = all.filter((item) => keys.includes(item.state));
     const started = (item) => Date.parse(item.started_at) || 0;
     items.sort(order.value === 'published'
       ? (a, b) => (b.published_date || '').localeCompare(a.published_date || '') || started(b) - started(a)
       : (a, b) => started(b) - started(a));
     count.textContent = `${items.length}건`;
     summary.hidden = false;
-    summary.innerHTML = groups.map(([label, keys]) =>
-      `<li>${label} <strong>${items.filter((item) => keys.includes(item.state)).length}</strong></li>`).join('');
+    for (const button of summary.children) {
+      const [, , states] = groups.find(([key]) => key === button.dataset.stage);
+      button.querySelector('strong').textContent = all.filter((item) => states.includes(item.state)).length;
+      button.setAttribute('aria-pressed', String(button.dataset.stage === stage));
+    }
     table.hidden = !items.length;
     // 바뀐 것이 없으면 다시 그리지 않는다 (자동 갱신 때 화면이 튀지 않게)
     const markup = renderRows(items);
@@ -108,6 +126,7 @@ export async function progressList(container, signal, query) {
       if (id && action) tbody.querySelector(`tr[data-id="${CSS.escape(id)}"] [data-action="${action}"]`)?.focus();
     }
     if (notice) report(status, notice, true);
+    else if (!items.length && all.length) report(status, emptyText);
     else if (!items.length) status.innerHTML = '진행 중인 기사가 없습니다. <a href="#/">기사 검색</a>에서 번역할 기사를 선택해 주세요.';
     else report(status, '');
     if (!items.length) status.classList.remove('error');
@@ -151,10 +170,26 @@ export async function progressList(container, signal, query) {
     await load();
   };
 
-  order.value = query.get('order') === 'published' ? 'published' : 'started';
-  order.onchange = () => {
-    history.replaceState(null, '', order.value === 'published' ? '#/progress?order=published' : '#/progress');
+  function remember() {
+    const settings = new URLSearchParams();
+    if (stage) settings.set('stage', stage);
+    if (order.value === 'published') settings.set('order', 'published');
+    lastHash = settings.size ? `#/progress?${settings}` : '#/progress';
+  }
+  function update() {
+    remember();
+    history.replaceState(null, '', lastHash);
     show();
+  }
+
+  order.value = query.get('order') === 'published' ? 'published' : 'started';
+  remember();
+  order.onchange = update;
+  summary.onclick = (event) => {
+    const button = event.target.closest('button[data-stage]');
+    if (!button) return;
+    stage = button.dataset.stage === stage ? '' : button.dataset.stage; // 다시 누르면 전체
+    update();
   };
   window.addEventListener('focus', load, { signal });
   signal.addEventListener('abort', () => clearTimeout(timer), { once: true });

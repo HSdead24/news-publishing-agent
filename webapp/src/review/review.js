@@ -1,5 +1,6 @@
 import { currentMode, request } from '../api/client.js';
 import { rememberDraft } from '../articles/list.js';
+import { progressHash } from '../progress/progress.js';
 import { confirmTerm } from '../glossary/confirmed-terms.js';
 import { escapeHtml as e, httpUrl, messageOf, report, setNavigationGuard } from '../ui.js';
 import { cleanHtml, linkPhotos, markStructure, photoStructure } from './html.js';
@@ -100,7 +101,7 @@ export async function review(container, id, signal, fromProgress = false) {
   function shell(content) {
     if (signal.aborted) return;
     cleanupEditor?.();
-    container.innerHTML = `<a class="back-link" href="${fromProgress ? '#/progress' : '#/'}">← ${fromProgress ? '현재 진행상황' : '기사 검색'}</a>
+    container.innerHTML = `<a class="back-link" href="${fromProgress ? e(progressHash()) : '#/'}">← ${fromProgress ? '현재 진행상황' : '기사 검색'}</a>
       <div class="page-heading"><div><h1>${e(draft?.title_ko || detail?.title_ko)}</h1>
       <p>${draft ? '영문 초안 검토' : '국문 원문에서 영문 초안을 만듭니다.'}</p></div>
       ${httpUrl(detail?.url) ? `<a class="button secondary" href="${e(httpUrl(detail.url))}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>` : ''}</div>
