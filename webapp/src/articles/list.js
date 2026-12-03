@@ -199,7 +199,10 @@ export async function articleList(container, kind, signal, query) {
     selected.clear();
     report(bulkStatus, failures.length
       ? `번역 요청 성공 ${targets.length - failures.length}건 · 실패 ${failures.length}건\n${failures.join('\n')}`
-      : `${targets.length}건의 번역을 요청했습니다. 다시 검색하면 진행 상태가 갱신됩니다.`, failures.length > 0);
+      : `${targets.length}건의 번역을 요청했습니다.`, failures.length > 0);
+    if (failures.length < targets.length) {
+      bulkStatus.insertAdjacentHTML('beforeend', ' <a href="#/progress">현재 진행상황 보기</a>');
+    }
     show();
   };
 

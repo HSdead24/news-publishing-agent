@@ -53,6 +53,10 @@ class ConfirmedTermIn(BaseModel):
     note: str | None = None
 
 
+class Acknowledge(BaseModel):
+    publish_id: int
+
+
 _LOCAL_ORIGINS = r"^(http://(localhost|127\.0\.0\.1)(:\d+)?|null)$"  # 로컬 웹앱과 Electron(file://, Origin: null)
 
 

@@ -465,6 +465,127 @@ def test_sample_list_reports_translate_state(sample_client):
     assert failed["translate_state"] == "failed" and "사용 한도" in failed["translate_error"]
 
 
+# ═══ 현재 진행상황 ════════════════════════════════════════════════
+def _progress(live):
+    return {a["article_id"]: a for a in live.client.get("/progress").json()["articles"]}
+
+
+def _publish(live, article_id, version=1):
+    approved = make_article(live.tmp)
+    approved.article_id, approved.version = article_id, version
+    return live.client.post(f"/articles/{article_id}/publish", json=approved.model_dump(mode="json")).json()
+
+
+def _translate(live, article_id):
+    return wait_job(live.client, live.client.post(f"/articles/{article_id}/translate").json()["job_id"])
+
+
+def test_progress_lists_only_started_articles_and_follows_the_stages(live):
+    _search(live, "401", "402")
+    assert _progress(live) == {}  # 검색만 한 기사는 없음
+    _translate(live, "401")
+    item = _progress(live)["401"]
+    assert item["state"] == "review" and item["started_at"] and item["publish_id"] is None
+    assert list(_progress(live)) == ["401"]
+
+    live.wp.create_mode = "http500"
+    assert _publish(live, "401")["status"] == "failed"
+    item = _progress(live)["401"]
+    assert item["state"] == "publish_failed" and item["message"]
+
+    live.wp.create_mode = "ok"
+    assert _publish(live, "401")["status"] == "success"
+    item = _progress(live)["401"]
+    assert item["state"] == "published" and item["post_url"] and item["publish_id"] and item["message"] is None
+
+
+def test_progress_shows_unknown_publish_result(live):
+    _search(live, "451")
+    _translate(live, "451")
+    live.store.log_publish("451", 1, "unknown", {"error": "응답 없음"})
+    item = _progress(live)["451"]
+    assert item["state"] == "publish_unknown" and item["message"] == "응답 없음"
+
+
+def test_progress_shows_running_failed_and_interrupted(live, monkeypatch):
+    _search(live, "501", "502")
+    gate = threading.Event()
+
+    def broken(article_id, force=False):
+        assert gate.wait(5)
+        raise ConfigError("필수 설정이 비어 있습니다.")
+
+    monkeypatch.setattr(live.svc.collector, "fetch", broken)
+    job = live.client.post("/articles/501/translate").json()["job_id"]
+    try:
+        assert _progress(live)["501"]["state"] in ("queued", "running")
+    finally:
+        gate.set()
+    wait_job(live.client, job)
+    item = _progress(live)["501"]
+    assert item["state"] == "translate_failed" and "필수 설정" in item["message"]
+
+    live.store.mark_translate_started("502")  # 번역 중에 서버가 꺼진 상황: 시작 기록만 남음
+    live.svc.jobs._jobs.clear()
+    assert _progress(live)["502"]["state"] == "interrupted"
+    assert _progress(live)["501"]["state"] == "translate_failed"
+
+
+def test_progress_includes_articles_translated_before_start_times_were_kept(live):
+    _search(live, "601")
+    _translate(live, "601")
+    with live.store._conn() as c:
+        c.execute("UPDATE articles SET translate_started_at=NULL")
+    live.svc.jobs._jobs.clear()
+    item = _progress(live)["601"]
+    assert item["state"] == "review" and item["started_at"]
+
+
+def test_acknowledge_hides_until_published_again(live):
+    _search(live, "701")
+    _translate(live, "701")
+    _publish(live, "701")
+    publish_id = _progress(live)["701"]["publish_id"]
+    url = "/progress/701/acknowledge"
+    assert live.client.post(url, json={"publish_id": publish_id}).status_code == 200
+    assert live.client.post(url, json={"publish_id": publish_id}).status_code == 200  # 두 창에서 눌러도 오류 없음
+    assert _progress(live) == {}
+    live.svc.store = Store(live.store.db_path)  # 서버를 다시 켜도 숨긴 상태
+    live.svc.jobs._jobs.clear()
+    assert _progress(live) == {}
+    assert live.client.get("/articles/701/draft").status_code == 200  # 초안·게시 이력은 남음
+    assert live.client.get("/articles/701/publish-result").json()["status"] == "success"
+
+    _publish(live, "701", version=2)
+    item = _progress(live)["701"]
+    assert item["state"] == "published" and item["publish_id"] != publish_id
+    stale = live.client.post(url, json={"publish_id": publish_id})  # 옛 화면에서 누른 확인 완료
+    assert stale.status_code == 422 and "새로고침" in stale.json()["error"]["message"]
+    assert "701" in _progress(live)
+
+
+def test_acknowledge_is_refused_before_publish_and_for_unknown_article(live):
+    _search(live, "801")
+    _translate(live, "801")
+    r = live.client.post("/progress/801/acknowledge", json={"publish_id": 1})
+    assert r.status_code == 422 and "게시가 완료된" in r.json()["error"]["message"]
+    assert live.client.post("/progress/999999/acknowledge", json={"publish_id": 1}).status_code == 404
+    assert live.client.post("/progress/801/acknowledge", json={}).status_code == 422
+
+
+def test_sample_progress_and_acknowledge(sample_client):
+    items = {a["article_id"]: a for a in sample_client.get("/progress").json()["articles"]}
+    assert items["551959"]["state"] == "review" and items["551958"]["state"] == "published"
+    assert "551975" not in items
+    r = sample_client.post("/progress/551958/acknowledge", json={"publish_id": items["551958"]["publish_id"]})
+    assert r.status_code == 200
+    assert "551958" not in [a["article_id"] for a in sample_client.get("/progress").json()["articles"]]
+    job = sample_client.post("/articles/551975/translate", headers={"X-Sample-Scenario": "fail"}).json()
+    wait_job(sample_client, job["job_id"])
+    failed = next(a for a in sample_client.get("/progress").json()["articles"] if a["article_id"] == "551975")
+    assert failed["state"] == "translate_failed" and failed["started_at"]
+
+
 # ═══ 작업 관리 ════════════════════════════════════════════════════
 def test_job_manager_does_not_start_duplicate_running_job():
     jm = JobManager()

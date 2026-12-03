@@ -145,6 +145,14 @@ td:not(.article-title) { white-space: nowrap; }
 .feedback:empty { display: none; }
 .table-panel .feedback { padding: 2px 23px 17px; margin: 0; }
 th.select-cell, td.select-cell { width: 1%; padding-right: 2px; }
+.progress-summary { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0 23px 14px; }
+.progress-summary[hidden] { display: none; }
+.progress-summary li { padding: 6px 12px; border-radius: 8px; background: #f0f1f4; font-size: .85rem; }
+.progress-summary strong { margin-left: 4px; }
+.row-note { display: block; margin-top: 4px; color: var(--muted); font-size: .8rem; font-weight: 500; }
+.row-note.error { color: var(--error); }
+.row-actions { display: flex; align-items: center; gap: 10px; }
+.row-actions button { min-height: 34px; padding-inline: 10px; font-size: .82rem; }
 /* 목록이 길어도 번역하기 버튼이 우측 하단에 보이게 한다 */
 .bulk-actions { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 23px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: white; }
 .bulk-actions[hidden] { display: none; }
