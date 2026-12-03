@@ -167,6 +167,7 @@ td:not(.article-title) { white-space: nowrap; }
 .article-content img, .article-content iframe { display: block; max-width: 100%; }
 .article-content img { height: auto; }
 .article-content figcaption { color: var(--muted); font-size: .86em; margin-top: 5px; }
+.preview figcaption:not(:empty)::before { content: '▲ '; }
 .article-content table { display: block; max-width: 100%; overflow: auto; }
 .article-content td { white-space: normal; }
 mark { background: #ffe6a2; color: #3a2b0c; border-radius: 2px; }

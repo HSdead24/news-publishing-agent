@@ -19,7 +19,7 @@ from common.models import ApprovedArticle, ArticleStatus, PublishResult, Publish
 from common.store import Store
 
 from .client import PublishError, WordPressClient
-from .render import MediaRef, parse_marker, plain_title, render_content
+from .render import MediaRef, caption_text, parse_marker, plain_title, render_content
 
 log = get_logger("publisher")
 
@@ -209,8 +209,8 @@ class Publisher:
         got = BeautifulSoup(post["content"]["raw"], "html.parser")
         if len(want.find_all("figure")) != len(got.find_all("img")):
             diffs.append(f"사진 수가 다릅니다. (승인본 {len(want.find_all('figure'))}, 게시글 {len(got.find_all('img'))})")
-        want_caps = [c.get_text().strip() for c in want.find_all("figcaption")]
-        got_caps = [c.get_text().strip() for c in got.find_all("figcaption")]
+        want_caps = [caption_text(c.get_text()) for c in want.find_all("figcaption")]
+        got_caps = [caption_text(c.get_text()) for c in got.find_all("figcaption")]
         if want_caps != got_caps:
             diffs.append("사진 캡션이 다릅니다.")
         w_paras = [p.get_text().strip() for p in want.find_all(["p", "h2", "h3", "h4"]) if p.get_text().strip()]

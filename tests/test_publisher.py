@@ -138,7 +138,7 @@ def test_success_uploads_photos_and_creates_one_post(env):
     assert post["featured_media"] == r.media_ids[0]
     c = post["content"]["raw"]
     assert f"{BASE}/wp-content/uploads/sogang-551968-p1.jpg" in c and "https://s/p1.jpg" not in c
-    assert 'class="wp-element-caption">Caption 2</figcaption>' in c and "<!-- wp:image" in c
+    assert 'class="wp-element-caption">▲ Caption 2</figcaption>' in c and "<!-- wp:image" in c
     assert parse_marker(c) == ("551968", 1)
     assert pub.verify(art, r) == []
     assert store.get_article("551968")["status"] == "published"
@@ -291,6 +291,14 @@ def test_render_marks_article_and_wraps_images():
     assert parse_marker(html) == ("1", 3)
     with pytest.raises(PublishError):
         render_content("1", 1, '<figure data-photo-id="p9"></figure>', {})
+
+
+def test_caption_gets_one_arrow_mark():
+    media = {"p1": MediaRef(7, "http://wp/u.jpg")}
+    for caption in ("Opening", "▲ Opening"):
+        out = render_content("1", 1, f'<figure data-photo-id="p1"><img src="x"><figcaption>{caption}</figcaption></figure>', media)
+        assert ">▲ Opening</figcaption>" in out
+    assert "▲" not in render_content("1", 1, '<figure data-photo-id="p1"><img src="x"></figure>', media)
 
 
 def test_client_error_messages_are_readable():
