@@ -75,7 +75,7 @@ async function translate(id, onProgress) {
 ### 상태
 | 요청 | 설명 |
 | --- | --- |
-| `GET /health` | 서버 상태, **모드**, 현재 용어표, 키가 입력돼 있는지(`keys`) |
+| `GET /health` | 서버 상태, **모드**, 현재 용어표, 키가 입력돼 있는지(`keys`: `translate`·`proofread`·`wordpress`), 단계별 서비스(`providers`)와 모델(`models`) |
 
 ### 기사
 | 요청 | 설명 |

@@ -134,13 +134,9 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
                 "glossary": {"source_file": g["source_file"], "entries": g["entries"], "generated_at": g["generated_at"],
                              "error": g.get("error")},
                 "keys": {"translate": bool(s.translate_key), "proofread": bool(s.proofread_key),
-                         "anthropic": bool(s.anthropic_api_key or (s.translate_provider == "anthropic" and s.translate_key)),
-                         "openai": bool(s.openai_model and (s.openai_api_key or
-                                        (s.proofread_provider == "openai" and s.proofread_key))),
-                         "gemini": bool(s.gemini_api_key or (s.translate_provider == "gemini" and s.translate_key) or
-                                        (s.proofread_provider == "gemini" and s.proofread_key)),
                          "wordpress": bool(s.wp_user and s.wp_app_password)},
-                "providers": {"translate": s.translate_provider, "proofread": s.proofread_provider}}
+                "providers": {"translate": s.translate_provider, "proofread": s.proofread_provider},
+                "models": {"translate": s.translate_model_name, "proofread": s.proofread_model_name}}
 
     # --- 기사 --------------------------------------------------
     @app.get("/articles", tags=["기사"], summary="기간·게시판으로 기사 목록 조회")

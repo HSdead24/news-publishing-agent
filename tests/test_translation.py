@@ -207,13 +207,9 @@ def test_gpt_proofread_returns_corrected_text_and_notes():
     assert "s2: 오역 수정" in res.notes
 
 
-def test_gpt_missing_model_name_is_a_config_error(monkeypatch):
-    from common.config import ConfigError
-    monkeypatch.setenv("OPENAI_API_KEY", "x")
-    monkeypatch.setenv("OPENAI_MODEL", "")
-    with pytest.raises(ConfigError) as e:
-        make_proofreader(replace(get_settings(), proofread_provider="openai", openai_api_key="x", openai_model=""))
-    assert "OPENAI_MODEL" in str(e.value)
+def test_gpt_without_model_name_uses_the_default_model():
+    p = make_proofreader(replace(get_settings(), proofread_provider="openai", proofread_api_key="x", proofread_model=""))
+    assert p.backend.label == "OpenAI" and p.model == "gpt-6-luna"
 
 
 # --- 파이프라인 ---------------------------------------------------

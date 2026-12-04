@@ -9,8 +9,7 @@ from common.store import Store
 
 
 def _settings(**kw):
-    base = dict(anthropic_api_key="", openai_api_key="", wp_base_url="http://x", wp_user="",
-                wp_app_password="", claude_model="", openai_model="", data_dir=None,
+    base = dict(wp_base_url="http://x", wp_user="", wp_app_password="", data_dir=None,
                 log_dir=None, request_timeout=30, watch_interval_sec=600)
     base.update(kw)
     return Settings(**base)
@@ -18,18 +17,18 @@ def _settings(**kw):
 
 def test_require_reports_all_missing_with_hints():
     with pytest.raises(ConfigError) as e:
-        require("ANTHROPIC_API_KEY", "OPENAI_API_KEY", settings=_settings(openai_api_key="ok"))
-    assert "ANTHROPIC_API_KEY" in str(e.value)
-    assert "OPENAI_API_KEY" not in str(e.value)
+        require("TRANSLATE_API_KEY", "PROOFREAD_API_KEY", settings=_settings(proofread_api_key="ok"))
+    assert "TRANSLATE_API_KEY" in str(e.value)
+    assert "PROOFREAD_API_KEY" not in str(e.value)
 
 
 def test_require_passes_when_filled():
-    s = _settings(anthropic_api_key="a")
-    assert require("ANTHROPIC_API_KEY", settings=s) is s
+    s = _settings(translate_api_key="a")
+    assert require("TRANSLATE_API_KEY", settings=s) is s
 
 
 def test_log_masks_secrets(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "my-secret-value-123")
+    monkeypatch.setenv("TRANSLATE_API_KEY", "my-secret-value-123")
     rec = logging.LogRecord("t", logging.INFO, "", 0, "key=my-secret-value-123 sk-abcdefghij12345", (), None)
     MaskSecrets().filter(rec)
     assert "my-secret-value-123" not in rec.msg
