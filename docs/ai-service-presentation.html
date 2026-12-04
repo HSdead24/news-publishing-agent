@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>서강 기사 편집실 · AI 서비스 소개</title>
+  <!-- make-slide magazine reference · MIT License · https://github.com/Kuneosu/make-slide -->
+  <style>
+    @font-face {
+      font-family: Sogang;
+      src: url("assets/fonts/SogangUniversity-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "KoPubWorld Dotum";
+      src: url("assets/fonts/KoPubWorldDotum-Medium.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Noto Serif KR";
+      src: url("assets/fonts/NotoSerifKR-Variable.ttf") format("truetype");
+      font-weight: 200 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "KoPubWorld Batang";
+      src: url("assets/fonts/KoPubWorldBatang-Medium.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    :root {
+      /* Sogang UI Guidebook, p. 14 · sRGB samples of Pantone 1805 C and 704 C */
+      --accent: #9b1e23;
+      --accent-dark: #731f21;
+      --accent-soft: #f7eceb;
+      --paper: #fffdfa;
+      --surface: #f5f2ed;
+      --text: #171614;
+      --muted: #58534e;
+      --line: #dbd4cb;
+      --body-font: "KoPubWorld Dotum", "Apple SD Gothic Neo", sans-serif;
+      --title-font: Sogang, "KoPubWorld Batang", serif;
+      --english-font: "Noto Serif KR", Georgia, serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, h3, p, ul, ol, figure { margin: 0; }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      background: #252321;
+      color: var(--text);
+      font-family: var(--body-font);
+    }
+    button { font: inherit; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    .deck {
+      position: relative;
+      width: min(100vw, calc(100dvh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      container-type: inline-size;
+      overflow: hidden;
+      background: var(--paper);
+    }
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2.15cqw;
+      padding: 4.2cqw 6.15cqw 4.05cqw;
+      background: var(--paper);
+      visibility: hidden;
+      opacity: 0;
+      overflow: hidden;
+      transition: opacity .25s ease;
+    }
+    .slide.active { visibility: visible; opacity: 1; }
+    .slide-light { background: var(--surface); }
+    .slide-dark { background: var(--text); color: var(--paper); }
+    .slide-dark .section-label { color: #f0b6b8; }
+    .slide-dark .summary, .slide-dark .handover dd { color: #e6dcd1; }
+    .slide-dark a { color: #ffd3d3; }
+
+    .section-label {
+      color: var(--accent);
+      font-size: .99cqw;
+      font-weight: 700;
+      letter-spacing: .10em;
+      line-height: 1.4;
+    }
+    h1, h2, h3 { word-break: keep-all; overflow-wrap: anywhere; }
+    h1, h2 {
+      font-family: var(--title-font);
+      font-weight: 400;
+      letter-spacing: -.065em;
+    }
+    h1 { font-size: 6.25cqw; line-height: 1.02; }
+    h2 { font-size: 4.08cqw; line-height: 1.15; }
+    h3 { font-size: 1.58cqw; line-height: 1.32; }
+    p, li, th, td, dd { word-break: keep-all; overflow-wrap: break-word; }
+    p, li, td, dd { font-size: 1.45cqw; line-height: 1.48; }
+    .accent { color: var(--accent); }
+    [lang="en"] { font-family: var(--english-font); }
+    [lang="zh-Hant"] { font-family: "KoPubWorld Batang", serif; }
+    .slide-header { display: grid; gap: .65cqw; }
+    .summary { color: var(--muted); font-size: 1.52cqw; line-height: 1.49; }
+    .small { color: var(--muted); font-size: 1.16cqw; line-height: 1.48; }
+    .rule { width: 4.2cqw; height: .26cqw; background: var(--accent); }
+    .highlight { color: var(--accent); font-weight: 700; }
+
+    .title-slide {
+      display: grid;
+      grid-template-columns: 62% 38%;
+      align-items: stretch;
+      gap: 0;
+      padding: 0;
+    }
+    .title-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 2.2cqw;
+      padding: 6cqw 4.5cqw 6cqw 6.4cqw;
+    }
+    .title-left .summary { font-size: 1.9cqw; max-width: 38cqw; }
+    .category-tag {
+      display: inline-block;
+      padding: .42cqw .72cqw;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      font-size: 1.01cqw;
+      font-weight: 700;
+    }
+    .title-right {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1.4cqw;
+      padding: 4.8cqw;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      color: #fff;
+    }
+    .cover-mascot {
+      position: absolute;
+      right: 4.6cqw;
+      bottom: 4.25cqw;
+      width: 12.8cqw;
+      height: 14.4cqw;
+    }
+    .cover-mascot img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      object-fit: contain;
+    }
+    .title-right .cover-word {
+      font-family: var(--title-font);
+      font-size: 2.65cqw;
+      line-height: 1.16;
+      letter-spacing: -.045em;
+    }
+    .title-right .cover-note {
+      padding-top: 1.4cqw;
+      border-top: 1px solid #ffffff65;
+      font-size: 1.27cqw;
+      color: #ffede9;
+    }
+
+    .content-split {
+      display: grid;
+      grid-template-columns: 36% minmax(0, 1fr);
+      gap: 4cqw;
+      align-items: start;
+    }
+    .split-heading { display: grid; align-content: start; gap: 1.45cqw; }
+    .split-heading .summary { max-width: 26cqw; }
+    .feature-list, .step-list { list-style: none; padding: 0; }
+    .feature-list li, .step-list li {
+      padding: .86cqw 0;
+      border-top: 1px solid var(--line);
+    }
+    .feature-list li > strong, .step-list li > span > strong:first-child { display: block; margin-bottom: .2cqw; }
+    .feature-list li:first-child, .step-list li:first-child { border-top: .23cqw solid var(--accent); }
+    .step-list { counter-reset: step; }
+    .step-list li {
+      display: grid;
+      grid-template-columns: 2.55cqw minmax(0, 1fr);
+      gap: .7cqw;
+      counter-increment: step;
+    }
+    .step-list li::before {
+      content: counter(step, decimal-leading-zero);
+      font: 700 1.23cqw/1.4 var(--english-font);
+      color: var(--accent);
+    }
+
+    .flow-container, .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.5cqw;
+    }
+    .flow-step, .mag-card {
+      padding: 1.5cqw 1.45cqw;
+      border: 1px solid var(--line);
+      border-top: .28cqw solid var(--accent);
+      background: var(--paper);
+    }
+    .flow-step { position: relative; display: grid; align-content: start; gap: .85cqw; }
+    .flow-step + .flow-step::before {
+      position: absolute;
+      content: "→";
+      left: -1.65cqw;
+      top: 45%;
+      width: 1.6cqw;
+      color: var(--accent);
+      font-size: 1.45cqw;
+      text-align: center;
+    }
+    .flow-step ul { padding-left: 1.24cqw; display: grid; gap: .37cqw; }
+    .flow-step li { font-size: 1.34cqw; }
+    .flow-step .small { margin-top: .15cqw; }
+    .return-path {
+      border-left: .28cqw solid var(--accent);
+      padding: .85cqw 1.2cqw;
+      background: var(--accent-soft);
+      font-size: 1.38cqw;
+    }
+    .mag-card { display: grid; align-content: start; gap: .56cqw; }
+    .mag-card p { font-size: 1.34cqw; }
+    .card-number { font: 700 1.1cqw/1.4 var(--english-font); color: var(--accent); }
+
+    .matrix { width: 100%; border-collapse: collapse; border-top: .25cqw solid var(--accent); }
+    .matrix th, .matrix td { padding: .83cqw 1.05cqw; text-align: left; vertical-align: top; }
+    .matrix th { width: 28%; font-size: 1.38cqw; line-height: 1.4; }
+    .matrix td { font-size: 1.37cqw; }
+    .matrix tr { border-bottom: 1px solid var(--line); }
+    .matrix tr:nth-child(even) { background: #ffffff85; }
+    .matrix.compact th, .matrix.compact td { padding: .7cqw .8cqw; font-size: 1.24cqw; }
+    .matrix.compact th { width: 31%; }
+
+    .cost-card {
+      display: grid;
+      gap: .75cqw;
+      background: var(--accent-dark);
+      color: #fff;
+      padding: 1.65cqw 1.7cqw;
+      margin-top: .15cqw;
+    }
+    .cost-card .section-label, .cost-card .small { color: #ffdfdc; }
+    .cost-amount { font: 700 3.7cqw/1 var(--english-font); }
+    .cost-card p { font-size: 1.25cqw; }
+
+    .manual-layout {
+      display: grid;
+      grid-template-columns: 43% minmax(0, 1fr);
+      gap: 3.2cqw;
+      align-items: start;
+    }
+    .manual-layout > div { min-width: 0; }
+    .manual-layout .step-list li { font-size: 1.31cqw; line-height: 1.46; padding-block: .69cqw; }
+    .screenshot { display: grid; gap: .7cqw; align-content: start; }
+    .capture {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      min-height: 0;
+      padding: .5cqw;
+      border: 1px solid var(--line);
+      border-top: .26cqw solid var(--accent);
+      background: #f9f7f3;
+      overflow: hidden;
+    }
+    .capture img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      min-height: 0;
+      object-fit: contain;
+    }
+    .capture img[hidden], .capture .placeholder[hidden] { display: none; }
+    .capture .placeholder {
+      text-align: center;
+      padding: 1.6cqw;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .capture .placeholder strong { display: block; color: var(--text); font-size: 1.55cqw; }
+    .capture .placeholder code { display: block; margin-top: .6cqw; font-size: 1.07cqw; }
+    .screenshot figcaption { font-size: 1.15cqw; line-height: 1.4; color: var(--muted); }
+    .manual-result .capture { aspect-ratio: 16 / 10; }
+    .failure-note { margin-top: .78cqw; font-size: 1.16cqw; line-height: 1.45; color: var(--muted); }
+    .handover { margin: 0; display: grid; gap: .88cqw; }
+    .handover > div { padding: .88cqw 0 0; border-top: 1px solid #665d53; }
+    .handover dt { color: #fff; font-size: 1.48cqw; font-weight: 700; }
+    .handover dd { margin: .2cqw 0 0; font-size: 1.35cqw; }
+
+    .progress { position: absolute; z-index: 3; inset: 0 auto auto 0; height: .22cqw; background: var(--accent); transition: width .24s ease; }
+    .counter, .controls { position: absolute; z-index: 3; bottom: .85cqw; }
+    .counter {
+      right: 6.2cqw;
+      min-width: 4.2cqw;
+      padding: .23cqw .4cqw;
+      text-align: center;
+      font: 500 .9cqw/1.5 var(--english-font);
+      color: var(--text);
+      background: #ffffffef;
+    }
+    .controls { left: 1.1cqw; display: flex; gap: .32cqw; }
+    .controls button {
+      display: grid;
+      place-items: center;
+      width: 2.1cqw;
+      height: 1.75cqw;
+      padding: 0;
+      background: #ffffffef;
+      border: 1px solid var(--line);
+      color: var(--text);
+      cursor: pointer;
+      font-size: .88cqw;
+    }
+    .controls button:hover, .controls button:focus-visible { color: var(--accent); border-color: var(--accent); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+
+    @page { size: 16in 9in; margin: 0; }
+    @media print {
+      html, body {
+        display: block;
+        width: 16in;
+        min-height: 0;
+        background: white;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      .deck { width: 16in; aspect-ratio: auto; overflow: visible; }
+      .slide {
+        position: relative;
+        inset: auto;
+        width: 16in;
+        height: 9in;
+        margin: 0;
+        visibility: visible;
+        opacity: 1;
+        break-inside: avoid;
+        break-after: page;
+      }
+      .slide:last-of-type { break-after: auto; }
+      .progress, .counter, .controls { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-label="서강 기사 편집실 AI 서비스 소개">
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <div class="counter" id="counter" aria-live="polite"></div>
+
+    <section class="slide title-slide active" aria-labelledby="title"
+      data-notes="서강 뉴스·서강 피플·연구 성과의 국문 기사를 대상으로 합니다. 수집, 1차 번역, 2차 교정, 담당자 검토와 시험 게시를 하나의 앱으로 연결했습니다.">
+      <div class="title-left">
+        <span class="category-tag">서강대학교 AI 에이전트 공모전</span>
+        <h1 id="title">서강 기사<br>편집실</h1>
+        <p class="summary">서강대 국문 기사를 영문으로 번역·교정하고, 담당자가 승인한 기사를 사진과 캡션과 함께 게시합니다.</p>
+      </div>
+      <div class="title-right">
+        <figure class="cover-mascot">
+          <!-- 서강대 발전홍보팀 공식 배포 ZIP · 서강이/5. 가르침.png -->
+          <img src="assets/sogang-teaching.png" alt="지시봉을 든 서강대학교 공식 캐릭터 서강이">
+        </figure>
+        <p class="cover-word">국문 기사 → 영문 게시</p>
+        <p class="cover-note">AI가 초안을 만들고<br>담당자가 최종 게시를 승인합니다.</p>
+      </div>
+    </section>
+
+    <section class="slide slide-light" aria-labelledby="workflow-title"
+      data-notes="신규 기사를 감시하더라도 번역은 담당자의 선택으로 시작합니다. 미해결 명칭이 있으면 검토로 돌아갑니다. 전송 실패 시 같은 승인본을 사용합니다.">
+      <header class="slide-header">
+        <p class="section-label">전체 업무 흐름</p>
+        <h2 id="workflow-title">기사 검색부터 게시 확인까지</h2>
+      </header>
+      <div class="flow-container" aria-label="수집과 번역, 검토와 승인, 게시와 확인 순서">
+        <article class="flow-step">
+          <h3>수집과 번역</h3>
+          <ul>
+            <li><strong>담당자</strong>가 기간 검색 또는 신규 기사 목록에서 기사를 선택합니다.</li>
+            <li><strong>서버</strong>가 제목·본문·사진·캡션을 수집합니다.</li>
+            <li><strong>AI</strong>가 번역한 뒤 국문 원문과 대조해 교정합니다.</li>
+          </ul>
+        </article>
+        <article class="flow-step">
+          <h3>검토와 승인</h3>
+          <ul>
+            <li><strong>담당자</strong>가 국문과 영문을 나란히 대조해 수정합니다.</li>
+            <li>확인이 필요한 명칭을 모두 확정합니다.</li>
+            <li>미리보기에서 구성을 확인하고 게시를 승인합니다.</li>
+          </ul>
+        </article>
+        <article class="flow-step">
+          <h3>게시와 확인</h3>
+          <ul>
+            <li><strong>서버</strong>가 WordPress에 사진·캡션과 글을 올립니다.</li>
+            <li><strong>담당자</strong>가 게시글을 열어 확인합니다.</li>
+            <li>진행상황에서 <strong>확인 완료</strong>로 정리합니다.</li>
+          </ul>
+        </article>
+      </div>
+      <p class="return-path"><strong>게시 실패·결과 확인 필요</strong> ↺ 원인을 확인하고 같은 승인본으로 게시만 재시도합니다.</p>
+    </section>
+
+    <section class="slide" aria-labelledby="requirements-title"
+      data-notes="공모전의 여섯 필수 기능을 구현했습니다. 기간 지정 자동 수집은 KST 원문 게시일 기준입니다. 기본 용어표의 원본 날짜는 2026년 10월 7일입니다.">
+      <header class="slide-header">
+        <p class="section-label">공모전 요구사항 대응</p>
+        <h2 id="requirements-title">필수 기능 6개를 구현했습니다</h2>
+      </header>
+      <div class="cards-grid">
+        <article class="mag-card"><span class="card-number">01</span><h3>국문 수집·영문 번역</h3><p>서강 뉴스·서강 피플·연구 성과의 제목·본문·캡션을 번역합니다.</p></article>
+        <article class="mag-card"><span class="card-number">02</span><h3>공식 직제 명칭 적용</h3><p>2026.10.07 직제기구표를 기본 용어표로 제공하며 새 Excel을 검토한 뒤 적용할 수 있습니다.</p></article>
+        <article class="mag-card"><span class="card-number">03</span><h3>검토·수정·승인</h3><p>국·영문 대조 편집과 미리보기를 제공하고, 확인 항목이 남으면 승인을 막습니다.</p></article>
+        <article class="mag-card"><span class="card-number">04</span><h3>시험 사이트 업로드</h3><p>승인된 제목·본문·사진·캡션을 WordPress에 게시합니다.</p></article>
+        <article class="mag-card"><span class="card-number">05</span><h3>게시 결과·오류 안내</h3><p>게시글 링크를 표시하고, 실패 또는 결과 불명일 때 실패 단계와 원인을 안내합니다.</p></article>
+        <article class="mag-card"><span class="card-number">06</span><h3>재실행 중복 방지</h3><p>기사 ID로 기존 글을 찾아 갱신하고 성공 기록과 업로드한 사진을 재사용합니다.</p></article>
+      </div>
+      <p class="small"><strong class="highlight">가산점</strong> 한국 시각 기준 1~31일 지정 검색 · <strong class="highlight">추가 기능</strong> 10분 주기 신규 기사 감시, 플로팅 알림, 일괄 번역, 교정 다시</p>
+    </section>
+
+    <section class="slide" aria-labelledby="quality-title"
+      data-notes="교정은 원문과 영문 초안을 함께 비교합니다. 자동 검사는 링크나 빈 번역 등을 찾지만 숫자·사실관계는 담당자가 직접 확인합니다. 명칭을 확정하면 이후 기사에 재사용할 수 있습니다.">
+      <div class="content-split">
+        <header class="split-heading">
+          <p class="section-label">번역 품질과 공식 명칭</p>
+          <h2 id="quality-title">원문을 대조하고 공식명은 확인합니다</h2>
+          <div class="rule" aria-hidden="true"></div>
+          <p class="summary">AI가 번역하고 교정한 초안을 담당자가 검토합니다.</p>
+        </header>
+        <ul class="feature-list">
+          <li><strong>1차 번역 → 2차 교정</strong>2차 모델이 원문을 대조하여 오역·누락·첨가, 숫자·명칭, 영문 문체를 점검합니다.</li>
+          <li><strong>응답 자동 검사</strong>빈 번역, 문단 누락, 한글 잔존, 원문과 다른 링크를 검사합니다. 숫자 의심 항목은 참고로 기록합니다.</li>
+          <li><strong>공식 명칭 우선</strong>직제기구표 → 담당자가 확인한 명칭 → 서강대 건물 목록 순으로 적용합니다. 공식 후보가 여러 개면 담당자 확정값을 우선합니다.</li>
+          <li><strong>불명확한 영문명은 담당자가 확정</strong>명칭과 위치를 표시하고 후보·출처를 제공할 수 있습니다. 인명은 별도 표기표에서 이름과 주변 직함을 대조합니다.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="slide slide-light" aria-labelledby="safety-title"
+      data-notes="실패 단계부터 재시도할 수 있도록 결과를 저장합니다. WordPress 글 등록 응답이 유실되면 기사 ID와 버전으로 찾습니다.">
+      <header class="slide-header">
+        <p class="section-label">승인 안전장치와 오류 대응</p>
+        <h2 id="safety-title">실패해도 같은 승인본으로 이어갑니다</h2>
+      </header>
+      <table class="matrix">
+        <tbody>
+          <tr><th scope="row">미해결 명칭·사진 구조</th><td>웹앱은 미해결 명칭이 남으면 승인을 막고, 편집 저장 시 사진·링크·캡션 구조를 확인합니다.</td></tr>
+          <tr><th scope="row">일시적인 수집·교정 오류</th><td>수집은 재시도하고, 저장된 단계 결과를 재사용합니다. 교정 결과가 검사를 통과하지 못하면 1차 초안과 <strong>교정 다시</strong>를 제공합니다.</td></tr>
+          <tr><th scope="row">사진만 올라간 뒤 실패</th><td>같은 승인본으로 게시를 재시도하고, 이미 올라간 사진은 재사용합니다.</td></tr>
+          <tr><th scope="row">글 등록 응답 유실</th><td>WordPress에서 기사 ID와 승인 버전을 확인합니다. 조회까지 실패하면 <strong>게시 결과 확인 필요</strong>로 표시합니다.</td></tr>
+          <tr><th scope="row">기존 글 갱신</th><td>같은 기사의 새 승인본은 기존 게시글에 반영합니다. 이미 게시된 버전보다 오래된 요청은 거부합니다.</td></tr>
+        </tbody>
+      </table>
+      <p class="small">게시 전 HTML을 정제하며, 데스크톱 앱은 키와 WordPress 앱 비밀번호를 운영체제 암호 저장소로 보호합니다.</p>
+    </section>
+
+    <section class="slide" aria-labelledby="tools-title"
+      data-notes="금액은 운영 매뉴얼의 기본 모델 기준 추정치입니다. 실제 청구는 기사 길이, 모델과 재시도 횟수에 따라 달라집니다.">
+      <div class="content-split">
+        <header class="split-heading">
+          <p class="section-label">사용 도구와 예상 운영비</p>
+          <h2 id="tools-title">기본 모델 기준<br>월 24건 약 <span class="accent" lang="en">US$1.5</span></h2>
+          <div class="rule" aria-hidden="true"></div>
+          <div class="cost-card">
+            <span class="section-label">기사 한 건의 AI 사용료 추정</span>
+            <span class="cost-amount" lang="en">US$0.06</span>
+            <p>기사 길이, 모델, 재번역·재교정 횟수에 따라 실제 비용이 달라집니다.</p>
+          </div>
+        </header>
+        <ul class="feature-list">
+          <li><strong>1차 번역 · <span lang="en">OpenAI gpt-6-luna</span></strong>2차 교정의 기본값은 <span lang="en">Anthropic claude-sonnet-5-5</span>입니다. 두 단계의 서비스와 모델을 설정에서 선택할 수 있습니다.</li>
+          <li><strong>앱·서버·시험 게시</strong><span lang="en">Electron</span> · <span lang="en">Vite</span> · <span lang="en">DOMPurify</span> · <span lang="en">FastAPI</span> · <span lang="en">SQLite</span> · <span lang="en">WordPress REST API</span><br>시험 사이트는 <span lang="en">Docker Compose</span>로 구성합니다.</li>
+          <li><strong>실제 모드에서 필요한 것</strong>인터넷, 모델 사용 권한과 API 키, 시험 WordPress 주소·게시 계정·애플리케이션 비밀번호.</li>
+          <li><strong>샘플 모드</strong>예시 응답으로 전체 화면 흐름을 연습합니다. 실제 번역 API와 WordPress는 호출하지 않습니다.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="slide slide-light" aria-labelledby="installation-title"
+      data-notes="Windows x64와 Apple Silicon Mac용 개별 ZIP이 같은 제출 Release에 있습니다. 프로그램을 켜 두어야 신규 기사 감시를 계속합니다.">
+      <header class="slide-header">
+        <p class="section-label">담당자 운영 매뉴얼 · 설치와 연결</p>
+        <h2 id="installation-title">샘플 모드로 첫 실행하기</h2>
+      </header>
+      <div class="cards-grid">
+        <article class="mag-card"><span class="card-number">01</span><h3>설치</h3><p><span lang="en">GitHub Release</span>에서 Windows x64 또는 Apple Silicon Mac용 ZIP을 받아 폴더째 풉니다. Windows는 <strong>Sogang Editorial.exe</strong>를 실행합니다.</p></article>
+        <article class="mag-card"><span class="card-number">02</span><h3>샘플 모드 실습</h3><p>첫 화면에서 <strong>샘플 모드로 둘러보기</strong>를 누릅니다. 기사 검색부터 게시 결과까지 예시 기사로 연습합니다.</p></article>
+        <article class="mag-card"><span class="card-number">03</span><h3>시험 사이트 연결</h3><p><strong>설정… → 실제 모드</strong>에서 AI 키와 WordPress 정보를 입력합니다. <strong>연결 확인</strong> 후 저장하고 시작합니다.</p></article>
+      </div>
+      <p class="return-path"><strong>설치 파일</strong> · <a href="https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1" lang="en">GitHub Release v0.2.0-beta.1</a> · 실제 모드에서 메인 창을 최소화해 두면 신규 기사 감시가 계속됩니다.</p>
+    </section>
+
+    <section class="slide" aria-labelledby="review-title"
+      data-notes="검토 화면에서 노란색 확인 표시와 후보를 설명합니다. 직제기구표 공식명은 이 기사에서 확정할 수 있고, 반복해서 쓰는 명칭은 확인된 명칭 목록으로 저장할 수 있습니다.">
+      <header class="slide-header">
+        <p class="section-label">담당자 운영 매뉴얼 · 기사 검토</p>
+        <h2 id="review-title">원문과 초안을 나란히 확인하기</h2>
+      </header>
+      <div class="manual-layout">
+        <div>
+          <ol class="step-list">
+            <li><span><strong>기사 검색 → 번역 시작</strong>원문 게시일과 게시판을 골라 검색합니다. 여러 건은 선택 후 <strong>번역하기</strong>를 누릅니다.</span></li>
+            <li><span><strong>승인 대기 → 검토하기</strong>제목·본문·숫자·날짜를 대조하고 사진과 캡션을 확인한 뒤 <strong>편집 저장</strong>을 누릅니다.</span></li>
+            <li><span><strong>명칭 확인</strong>표시된 위치와 출처를 확인합니다. 이번 기사에만 확정하거나 <strong>저장하고 확정</strong>해 이후 번역에 재사용합니다.</span></li>
+          </ol>
+        </div>
+        <figure class="screenshot">
+          <div class="capture" data-image="assets/review.png">
+            <div class="placeholder"><strong>국문 원문 · 영문 초안 대조 화면</strong><code>assets/review.png</code></div>
+            <img alt="국문 원문과 영문 초안의 대조 편집 영역 및 명칭 확인 항목이 있는 담당자 화면" hidden>
+          </div>
+          <figcaption>검토 화면에서 명칭 후보를 확인하고 편집한 내용을 저장합니다.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="slide slide-light manual-result" aria-labelledby="publish-title"
+      data-notes="검토 화면에서 미해결 명칭이 남으면 게시를 할 수 없습니다. 성공 후 WordPress에서 미리보기와 일치하는지 확인합니다.">
+      <header class="slide-header">
+        <p class="section-label">담당자 운영 매뉴얼 · 게시와 확인</p>
+        <h2 id="publish-title">미리보기에서 확인하고 게시하기</h2>
+      </header>
+      <div class="manual-layout">
+        <div>
+          <ol class="step-list">
+            <li><span><strong>미리보기</strong>제목·본문·사진 순서와 캡션을 확인합니다.</span></li>
+            <li><span><strong>승인 및 게시</strong>게시 완료 후 <strong>게시된 기사 보기</strong>로 WordPress에서 확인합니다.</span></li>
+            <li><span><strong>확인 완료</strong>진행상황에서 정리합니다. 실패 시 원인을 확인하고 <strong>게시 재시도</strong>를 누릅니다.</span></li>
+          </ol>
+          <p class="failure-note">번역 오류는 키·한도·인터넷 상태를 확인한 뒤 다시 시도합니다. 게시 오류가 계속되면 오류 문구와 기사 제목·날짜를 운영 담당자에게 전달합니다.</p>
+        </div>
+        <figure class="screenshot">
+          <div class="capture" data-image="assets/published.png">
+            <div class="placeholder"><strong>시험 WordPress 게시 결과</strong><code>assets/published.png</code></div>
+            <img alt="시험용 WordPress에 게시된 영문 제목, 본문, 기사 사진과 캡션" hidden>
+          </div>
+          <figcaption>게시글의 영문 제목·본문과 사진·캡션을 미리보기와 대조합니다.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="slide slide-dark" aria-labelledby="handover-title"
+      data-notes="후임자는 받은 백업으로 데이터를 복원하고 본인의 API 키와 앱 비밀번호를 입력합니다. 기존 담당자의 자격증명은 인계 후 폐기합니다.">
+      <div class="content-split">
+        <header class="split-heading">
+          <p class="section-label">담당자 운영 매뉴얼 · 운영과 인계</p>
+          <h2 id="handover-title">매일 확인하고<br>다음 담당자에게<br>이어주기</h2>
+          <div class="rule" aria-hidden="true"></div>
+          <p class="summary">기사 처리 상태, 확인된 명칭, 데이터 백업을 함께 전달합니다.</p>
+        </header>
+        <dl class="handover">
+          <div><dt>매일 · 진행상황 확인</dt><dd>신규 기사와 승인 대기·실패 항목을 확인하고, 확인한 게시글은 목록에서 정리합니다.</dd></div>
+          <div><dt>매월 · 비용과 데이터 점검</dt><dd>AI 서비스 콘솔에서 실제 사용료·한도를 확인합니다. 앱 종료 후 <strong>도움말 → 데이터 폴더 열기</strong>에서 찾은 폴더를 백업합니다.</dd></div>
+          <div><dt>조직 개편 시 · 명칭 표 갱신</dt><dd>부서명 용어표의 변경 내역을 미리 보고 적용합니다. 인명 표기표에는 교체할 전체 명단을 담습니다.</dd></div>
+          <div><dt>담당자 변경 시 · 업무 인계</dt><dd>설치 ZIP, 진행 중 기사, 최신 용어표와 확인된 명칭 Excel, 데이터 백업, 운영 연락처를 전달합니다. 후임자는 자신의 키를 발급받아 입력합니다.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <nav class="controls" aria-label="슬라이드 조작">
+      <button type="button" id="prev" aria-label="이전 슬라이드">←</button>
+      <button type="button" id="next" aria-label="다음 슬라이드">→</button>
+      <button type="button" id="fullscreen" aria-label="전체 화면">⛶</button>
+      <button type="button" id="notes" aria-label="발표자 노트">S</button>
+    </nav>
+  </main>
+
+  <script>
+    // Slide navigation
+    const slides = [...document.querySelectorAll('.slide')];
+    let current = 0;
+
+    function goTo(index) {
+      if (index < 0 || index >= slides.length) return;
+      slides[current].classList.remove('active');
+      slides[index].classList.add('active');
+      current = index;
+      updateProgress();
+      updateCounter();
+      updateNotes();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goTo(current + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(current - 1); }
+      if (e.key.toLowerCase() === 'f') toggleFullscreen();
+      if (e.key.toLowerCase() === 's') toggleNotes();
+    });
+
+    // Touch/swipe
+    let touchStartX = 0;
+    document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+    document.addEventListener('touchend', (e) => {
+      const diff = touchStartX - e.changedTouches[0].clientX;
+      if (Math.abs(diff) > 50) diff > 0 ? goTo(current + 1) : goTo(current - 1);
+    });
+
+    function updateProgress() {
+      document.getElementById('progress').style.width =
+        (current / (slides.length - 1) * 100) + '%';
+    }
+
+    function updateCounter() {
+      document.getElementById('counter').textContent =
+        (current + 1) + ' / ' + slides.length;
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen();
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    let notesWindow = null;
+
+    function toggleNotes() {
+      if (notesWindow && !notesWindow.closed) {
+        notesWindow.close();
+        notesWindow = null;
+        return;
+      }
+      notesWindow = window.open('', 'SpeakerNotes', 'width=520,height=420,top=80,left=80');
+      notesWindow.document.write(`<!DOCTYPE html>
+    <html><head><style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body { font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+             background: #1a1a1a; color: #e0e0e0; padding: 24px; }
+      .slide-num { font-size: 12px; color: #888; margin-bottom: 12px; font-family: monospace; }
+      .label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+               color: #666; margin-bottom: 8px; }
+      .notes { font-size: 16px; line-height: 1.8; color: #ccc; }
+    </style></head><body>
+      <div class="slide-num" id="sn"></div>
+      <div class="label">Speaker Notes</div>
+      <div class="notes" id="nt"></div>
+    </body></html>`);
+      notesWindow.document.close();
+      updateNotes();
+    }
+
+    function updateNotes() {
+      if (!notesWindow || notesWindow.closed) return;
+      try {
+        const note = slides[current].dataset.notes || '(No notes)';
+        notesWindow.document.getElementById('nt').textContent = note;
+        notesWindow.document.getElementById('sn').textContent =
+          'Slide ' + (current + 1) + ' / ' + slides.length;
+      } catch(e) {}
+    }
+    document.getElementById('prev').addEventListener('click', () => goTo(current - 1));
+    document.getElementById('next').addEventListener('click', () => goTo(current + 1));
+    document.getElementById('fullscreen').addEventListener('click', toggleFullscreen);
+    document.getElementById('notes').addEventListener('click', toggleNotes);
+
+    document.querySelectorAll('[data-image]').forEach((slot) => {
+      const screenshot = slot.querySelector('img');
+      const placeholder = slot.querySelector('.placeholder');
+      screenshot.addEventListener('load', () => {
+        screenshot.hidden = false;
+        placeholder.hidden = true;
+      });
+      screenshot.src = slot.dataset.image;
+    });
+
+    updateProgress();
+    updateCounter();
+  </script>
+</body>
+</html>
