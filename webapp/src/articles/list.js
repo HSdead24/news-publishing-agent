@@ -389,6 +389,8 @@ export async function articleList(container, kind, signal, query) {
     }).catch(() => {
       if (!signal.aborted) container.querySelector('#watch-interval').textContent = '의 정기 감시 설정을 확인할 수 없습니다.';
     })]);
+    // 목록을 보여 줬으면 확인한 것으로 기록한다 → 플로팅 창의 신규 기사가 '없음'으로 바뀐다
+    if (articles && !signal.aborted) request('/watch/seen', { method: 'POST' }).catch(() => {});
   }
 }
 

@@ -153,6 +153,9 @@ def test_sample_misc_endpoints_match_contract_shapes(sample_client):
     assert set(s) == {"date", "new_articles", "review_pending", "needs_confirmation", "confirm_items_total",
                       "published_today", "publish_failed"}
     assert sample_client.get("/watch/new").json()["count"] == 2
+    assert sample_client.get("/watch/new").json()["has_unseen"] is True
+    sample_client.post("/watch/seen")
+    assert sample_client.get("/watch/new").json()["has_unseen"] is False
     assert set(sample_client.get("/watch/status").json()["boards"]) == {"news", "people", "research"}
     p = sample_client.post("/glossary/preview", files={"file": ("x.xlsx", b"abc")}).json()
     assert p["added"] and p["changed"] and p["removed"] and p["ambiguous"]
@@ -333,6 +336,20 @@ def test_live_watch_flow_and_counters(live):
     assert [a["article_id"] for a in live.client.get("/watch/new").json()["articles"]] == ["2"]
     assert live.client.get("/stats/today").json()["new_articles"] == 1
     assert live.client.get("/watch/status").json()["boards"]["news"]["last_error"] is None
+
+
+def test_new_articles_are_unseen_until_the_watch_page_is_opened(live):
+    def watch():
+        return live.client.get("/watch/new", params={"today": True}).json()
+
+    assert watch()["has_unseen"] is False and watch()["seen_at"] is None   # 기사가 없으면 없음
+    live.store.upsert_article("31", "https://example.org/a", "news", "2026-12-04", "31", source="watch")
+    assert watch()["has_unseen"] is True
+    seen_at = live.client.post("/watch/seen").json()["seen_at"]
+    assert watch()["seen_at"] == seen_at and watch()["has_unseen"] is False
+    # 본 뒤에 새 기사가 발견되면 다시 있음
+    live.store.set_state("watch_seen_at", "2000-01-01T00:00:00+09:00")
+    assert watch()["has_unseen"] is True
 
 
 def test_live_glossary_endpoints(live):
@@ -684,6 +701,35 @@ def test_post_status_is_unknown_without_wordpress_settings(live):
     live.svc.publisher_factory = unconfigured
     found = live.client.get("/post-status", params={"article_id": "924"}).json()["statuses"]
     assert found["924"]["state"] == "unknown"
+
+
+def test_progress_checks_wordpress_and_reuses_the_result(live, monkeypatch):
+    """진행상황이 홈페이지에서 사라진 글을 직접 판단한다 (웹앱·플로팅 창이 같은 결과를 쓴다)."""
+    _search(live, "925")
+    _translate(live, "925")
+    assert _publish(live, "925")["status"] == "success"
+    item = _progress(live)["925"]
+    assert item["state"] == "published" and item["post"]["state"] == "published"
+
+    live.wp.posts.clear()
+    assert _progress(live)["925"]["state"] == "published"   # 1분 안에는 확인 결과를 다시 쓴다
+    monkeypatch.setattr("api.backend.LiveBackend.POST_CHECK_SEC", 0)
+    item = _progress(live)["925"]
+    assert item["state"] == "missing" and item["post"] == {
+        "state": "missing", "post_status": None, "version": 1, "republishable": True}
+    assert live.client.get("/stats/today").json()["review_pending"] == 0
+
+
+def test_progress_survives_a_wordpress_error(live):
+    _search(live, "926")
+    live.store.log_publish("926", 1, "success", {"article_id": "926", "version": 1, "status": "success", "post_id": 7})
+
+    def broken():
+        raise RuntimeError("WordPress 응답 없음")
+
+    live.svc.publisher_factory = broken
+    item = _progress(live)["926"]
+    assert item["state"] == "published" and item["post"] is None
 
 
 # ═══ 작업 관리 ════════════════════════════════════════════════════
