@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; connect-src 'none'">
+    <title>서강 기사 편집실</title>
+    <link rel="stylesheet" href="app.css">
+    <script defer src="startup.js"></script>
+  </head>
+  <body class="startup">
+    <main>
+      <div class="brand" aria-hidden="true">S</div>
+      <h1>서강 기사 편집실</h1>
+      <p id="message" role="status"></p>
+      <div class="spinner" id="spinner" aria-hidden="true"></div>
+      <div class="actions" id="actions" hidden>
+        <button type="button" id="retry">다시 시도</button>
+        <button type="button" class="secondary" id="settings">설정 열기</button>
+        <button type="button" class="secondary" id="logs">로그 폴더 열기</button>
+      </div>
+    </main>
+  </body>
+</html>

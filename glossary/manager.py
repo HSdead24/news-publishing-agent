@@ -15,7 +15,7 @@ from pathlib import Path
 from common.config import Settings, get_settings
 from common.logging import get_logger
 
-from .build import HERE, GlossaryError, diff, make_data, parse
+from .build import GlossaryError, diff, make_data, parse, seed_glossary_dir
 
 log = get_logger("glossary")
 _ID = re.compile(r"^[0-9a-f]{32}$")
@@ -27,7 +27,8 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 직제기구표는 수십 KB다. 너무 �
 class GlossaryManager:
     def __init__(self, settings: Settings | None = None, glossary_dir: Path | None = None):
         self.settings = settings or get_settings()
-        self.dir = Path(glossary_dir) if glossary_dir else HERE
+        # 폴더를 정하지 않으면 GLOSSARY_DIR(데스크톱 앱) 또는 glossary/ 패키지 폴더
+        self.dir = Path(glossary_dir) if glossary_dir else seed_glossary_dir().parent
         self.path = self.dir / "glossary.json"
         self.history_dir = self.dir / "history"
         self.sources_dir = self.dir / "sources"

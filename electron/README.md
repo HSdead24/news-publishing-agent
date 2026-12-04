@@ -1,5 +1,22 @@
 # 서강 기사 편집실 플로팅 창
 
+## 담당자용 데스크톱 앱 (서버 내장)
+
+담당자는 압축 파일 하나만 풀어 실행한다. 앱이 API 서버를 직접 띄우고 메인 창(웹앱)과 플로팅 창을 함께 연다. 설치·사용 안내는 저장소 루트의 [서강_기사_편집실_담당자_매뉴얼.md](../서강_기사_편집실_담당자_매뉴얼.md)를 따른다.
+
+| 대상 | 만드는 곳 | 명령 / 방법 | 결과 |
+| --- | --- | --- | --- |
+| macOS (Apple Silicon) | Mac | `npm --prefix electron run package-app` | `electron/dist/app/sogang-editorial-darwin-arm64.zip` |
+| Windows (64비트) | GitHub Actions | `desktop-app` 브랜치 푸시, 또는 Actions에서 `desktop-windows` 실행 | 실행 기록의 Artifacts `sogang-editorial-win32-x64`. `v*` 태그는 Release에 첨부 |
+
+- 서버 실행 파일(PyInstaller)은 빌드하는 OS용으로만 만들어지므로 Windows용은 Windows에서 만든다. Intel Mac용은 아직 만들지 않는다(필요하면 Intel용 Python으로 같은 명령을 실행하도록 추가).
+- Mac 빌드 준비: `.venv/bin/python -m pip install -r requirements-desktop.txt`, `npm --prefix webapp ci`, `npm --prefix electron ci`
+- 구성: `embedded.cjs`(설정 저장·서버 실행·웹앱 제공), `desktop-app.cjs`(창·메뉴), `settings.*`(설정 창), `startup.*`(시작 화면), `../desktop/server.py`·`server.spec`(서버 실행 파일)
+- 설정은 `<사용자 폴더>/Sogang Editorial/settings.json`에 저장하고, API 키와 비밀번호는 Electron `safeStorage`(macOS 키체인, Windows DPAPI)로 암호화한다. 데이터·로그·용어표도 같은 폴더의 `data/`, `logs/`, `glossary/`에 둔다.
+- 빌드 없이 확인: `npm --prefix webapp run build` 뒤 `EDITORIAL_DEV_SERVER=1 npm --prefix electron start` (저장소의 `.venv`와 `webapp/dist`를 쓴다)
+
+아래는 브라우저 웹앱에 붙여 쓰는 **플로팅 창 전용 앱**(개발·기존 방식) 안내다.
+
 macOS와 Windows에서 같은 소스로 실행한다. Node.js 22.12 이상이 필요하다. API와 웹앱, Electron을 각각 별도 터미널에서 실행한다.
 
 ## macOS 샘플 실행

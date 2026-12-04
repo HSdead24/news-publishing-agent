@@ -5,7 +5,8 @@
   "main": "main.cjs",
   "scripts": {
     "start": "node start.cjs",
-    "package-desktop": "node package-desktop.mjs"
+    "package-desktop": "node package-desktop.mjs",
+    "package-app": "node package-app.mjs"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

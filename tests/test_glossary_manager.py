@@ -95,3 +95,18 @@ def test_apply_and_rollback_validate_ids(mgr):
         mgr.rollback("../x")
     with pytest.raises(GlossaryError, match="찾을 수 없습니다"):
         mgr.rollback("20200101-000000")
+
+
+def test_desktop_app_keeps_the_glossary_in_its_own_folder(tmp_path, monkeypatch):
+    """데스크톱 앱은 GLOSSARY_DIR(사용자 폴더)에 용어표를 두고, 처음에는 함께 배포한 기본 용어표를 복사한다."""
+    from glossary.build import OUT
+    target = tmp_path / "glossary"
+    monkeypatch.setenv("GLOSSARY_DIR", str(target))
+    settings = replace(get_settings(), data_dir=tmp_path / "data")
+    mgr = GlossaryManager(settings)
+    assert mgr.path == target / "glossary.json"
+    assert mgr.path.read_bytes() == OUT.read_bytes()          # 기본 용어표를 복사
+    assert Glossary().path == mgr.path                         # 번역 단계도 같은 파일을 쓴다
+
+    mgr.path.write_text(json.dumps({"meta": {"source_file": "새 직제기구표.xlsx"}, "entries": []}), encoding="utf-8")
+    assert GlossaryManager(settings).current()["source_file"] == "새 직제기구표.xlsx"  # 다시 켜도 덮어쓰지 않는다

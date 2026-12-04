@@ -2,7 +2,40 @@ const STORAGE_KEY = 'sogang:desktop-connection';
 const ADDRESS = 'http://127.0.0.1:42731';
 const SCHEME = 'sogang-editorial';
 
+// 데스크톱 앱 안에서는 플로팅 창이 앱에 들어 있으므로 설치·연결 없이 바로 켜고 끈다.
+function embeddedControls(toggle, desktop) {
+  const badge = toggle.querySelector('[data-desktop-badge]');
+  let open = false;
+  const show = () => {
+    badge.textContent = open ? '켜짐' : '꺼짐';
+    toggle.setAttribute('aria-checked', String(open));
+    toggle.disabled = false;
+  };
+  const refresh = async () => {
+    open = await desktop.panelOpen().catch(() => false);
+    show();
+  };
+  toggle.onclick = async () => {
+    toggle.disabled = true;
+    open = await desktop.togglePanel().catch(() => open);
+    show();
+  };
+  desktop.onPanelChange?.((value) => {
+    open = value;
+    show();
+  });
+  window.addEventListener('focus', refresh);
+  window.setInterval(refresh, 2500);
+  void refresh();
+  return (target) => {
+    const note = document.createElement('p');
+    note.textContent = '이 앱에는 플로팅 창이 들어 있어 따로 설치하지 않아도 됩니다. 상단의 플로팅 창 버튼이나 메뉴의 보기 → 플로팅 창 켜기/끄기로 켜고 끕니다.';
+    target.append(note);
+  };
+}
+
 export function desktopControls(toggle, notice) {
+  if (globalThis.editorialDesktop) return embeddedControls(toggle, globalThis.editorialDesktop);
   const panel = document.createElement('div');
   panel.className = 'desktop-setup';
   panel.innerHTML = `

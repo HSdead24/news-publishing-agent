@@ -83,3 +83,17 @@ def test_models_roundtrip():
     assert PublishResult.model_validate_json(r.model_dump_json()) == r
     assert Board("news") is Board.NEWS
     ApprovedArticle(article_id="1", version=1, title="T", body="B")
+
+
+def test_missing_setting_messages_point_to_the_settings_screen_in_the_desktop_app(monkeypatch):
+    from dataclasses import replace
+
+    from common.config import ConfigError, get_settings, require
+    s = replace(get_settings(), translate_api_key="")
+    monkeypatch.delenv("EDITORIAL_DESKTOP", raising=False)
+    with pytest.raises(ConfigError, match=r"\.env의 TRANSLATE_API_KEY"):
+        require("TRANSLATE_API_KEY", settings=s)
+    monkeypatch.setenv("EDITORIAL_DESKTOP", "1")
+    with pytest.raises(ConfigError) as e:
+        require("TRANSLATE_API_KEY", settings=s)
+    assert "1차 번역 API 키" in str(e.value) and "설정" in str(e.value) and ".env" not in str(e.value)

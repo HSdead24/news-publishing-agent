@@ -1,4 +1,5 @@
-const base = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+// 데스크톱 앱 안에서는 앱이 띄운 내장 서버 주소를 쓴다 (electron/app-preload.cjs)
+const base = (globalThis.editorialDesktop?.apiUrl || import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 let mode;
 
 export function currentMode() {

@@ -1,0 +1,84 @@
+# Windows용 데스크톱 앱(서버 내장)을 만든다. macOS용은 Mac에서 `npm --prefix electron run package-app`으로 만든다.
+# PyInstaller는 다른 OS용 실행 파일을 만들 수 없어서 Windows용은 Windows 환경에서 빌드한다.
+# 결과 zip은 실행 기록(Actions → 해당 실행 → Artifacts)에서 내려받는다. 버전 태그(v*)를 올리면 Release에도 첨부한다.
+name: desktop-windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [desktop-app]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**']
+
+permissions:
+  contents: write   # 태그 빌드 때 Release에 첨부
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-desktop.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            webapp/package-lock.json
+            electron/package-lock.json
+
+      - name: 의존성 설치
+        run: |
+          python -m pip install -r requirements-desktop.txt
+          npm ci --prefix webapp
+          npm ci --prefix electron
+
+      - name: 테스트 (Windows)
+        continue-on-error: true   # 실패해도 앱은 만들어 확인할 수 있게 한다 (결과는 이 단계의 기록에서 확인)
+        run: python -m pytest -q
+
+      - name: 앱 만들기
+        env:
+          PYTHON: python
+        run: npm --prefix electron run package-app
+
+      - name: 내장 서버가 Windows에서 켜지는지 확인 (샘플 모드)
+        shell: pwsh
+        run: |
+          $server = Get-ChildItem -Recurse -Filter sogang-server.exe "electron/dist/app/Sogang Editorial-win32-x64" | Select-Object -First 1
+          $work = Join-Path $env:RUNNER_TEMP "editorial"
+          $env:API_MODE = "sample"; $env:API_PORT = "18765"; $env:WATCH_ENABLED = "false"; $env:PYTHONUTF8 = "1"
+          $env:DATA_DIR = "$work/data"; $env:LOG_DIR = "$work/logs"; $env:GLOSSARY_DIR = "$work/glossary"
+          $process = Start-Process -FilePath $server.FullName -PassThru -NoNewWindow -RedirectStandardOutput "$work-out.log" -RedirectStandardError "$work-err.log"
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+            Start-Sleep -Seconds 1
+            try { $health = Invoke-RestMethod "http://127.0.0.1:18765/health"; $ok = $health.mode -eq "sample" } catch {}
+          }
+          if (-not $ok) { Get-Content "$work-out.log", "$work-err.log" -ErrorAction SilentlyContinue; throw "서버가 시작되지 않았습니다" }
+          $articles = Invoke-RestMethod "http://127.0.0.1:18765/articles?from=2026-12-01&to=2026-12-04"
+          Write-Host "health: $($health.status) / glossary entries: $($health.glossary.entries) / sample articles: $($articles.count)"
+          if (-not (Test-Path "$work/glossary/glossary.json")) { throw "용어표가 사용자 폴더로 복사되지 않았습니다" }
+          Stop-Process -Id $process.Id
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sogang-editorial-win32-x64
+          path: electron/dist/app/sogang-editorial-win32-x64.zip
+          retention-days: 14
+
+      - name: Release에 첨부 (버전 태그일 때)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release view "${{ github.ref_name }}" >/dev/null 2>&1 || gh release create "${{ github.ref_name }}" --title "${{ github.ref_name }}" --notes "서강 기사 편집실 ${{ github.ref_name }}"
+          gh release upload "${{ github.ref_name }}" electron/dist/app/sogang-editorial-win32-x64.zip --clobber

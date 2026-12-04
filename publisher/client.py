@@ -7,7 +7,7 @@
 """
 import httpx
 
-from common.config import Settings, get_settings, require
+from common.config import Settings, get_settings, require, where
 from common.logging import get_logger
 
 log = get_logger("publisher.client")
@@ -56,7 +56,8 @@ class WordPressClient:
             raise PublishError("network", f"WordPress의 응답을 받지 못했습니다. WordPress가 실행 중인지 확인하세요. ({type(e).__name__})",
                                ambiguous=method.upper() != "GET") from e
         if r.status_code in (401,):
-            raise PublishError("auth", "WordPress 로그인 정보가 올바르지 않습니다. .env의 WP_USER, WP_APP_PASSWORD를 확인하세요.",
+            raise PublishError("auth", "WordPress 로그인 정보가 올바르지 않습니다. " + where(
+                ".env의 WP_USER, WP_APP_PASSWORD를 확인하세요.", "메뉴의 설정에서 게시용 계정과 애플리케이션 비밀번호를 확인하세요."),
                                status=401)
         if r.status_code == 403:
             raise PublishError("permission", f"WordPress 계정에 이 작업의 권한이 없습니다. ({_wp_message(r)})", status=403)
