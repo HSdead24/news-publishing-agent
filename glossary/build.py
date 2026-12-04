@@ -16,7 +16,9 @@
 import argparse
 import hashlib
 import json
+import os
 import re
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +29,23 @@ from .errors import GlossaryError  # noqa: F401  (다른 모듈이 glossary.buil
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "glossary.json"
+
+
+def glossary_dir() -> Path:
+    """현재 용어표(glossary.json)와 이력을 두는 폴더.
+    데스크톱 앱은 프로그램 폴더에 쓸 수 없을 수 있어 GLOSSARY_DIR로 사용자 폴더를 지정한다. 비우면 이 패키지 폴더."""
+    custom = os.getenv("GLOSSARY_DIR", "").strip()
+    return Path(custom) if custom else HERE
+
+
+def seed_glossary_dir() -> Path:
+    """GLOSSARY_DIR에 용어표가 아직 없으면 함께 배포한 기본 용어표를 복사해 둔다. 이미 있으면 그대로 쓴다."""
+    target = glossary_dir()
+    path = target / "glossary.json"
+    if target != HERE and not path.exists() and OUT.exists():
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(OUT, path)
+    return path
 SHEET = "조직도"
 HANGUL = re.compile(r"[가-힣]")
 

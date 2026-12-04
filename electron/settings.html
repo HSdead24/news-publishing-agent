@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; connect-src 'none'">
+    <title>설정 · 서강 기사 편집실</title>
+    <link rel="stylesheet" href="app.css">
+    <script defer src="settings.js"></script>
+  </head>
+  <body class="settings">
+    <main>
+      <h1>설정</h1>
+      <p class="intro" id="intro" hidden>처음 실행하셨습니다. 번역에 쓸 API 키와 게시할 WordPress 계정을 입력해 주세요.
+        키 없이 화면만 먼저 보려면 아래의 <strong>샘플 모드로 둘러보기</strong>를 누르세요.</p>
+      <form id="form" novalidate>
+        <fieldset>
+          <legend>실행 모드</legend>
+          <label class="choice"><input type="radio" name="mode" value="live"> 실제 모드 <small>기사 수집·번역·게시를 실제로 합니다 (API 사용료 발생)</small></label>
+          <label class="choice"><input type="radio" name="mode" value="sample"> 샘플 모드 <small>키 없이 예시 기사로 화면만 확인합니다</small></label>
+        </fieldset>
+
+        <fieldset data-role="translate">
+          <legend>1차 번역</legend>
+          <label>서비스 <select name="translate_provider"></select></label>
+          <label>API 키 <input name="translate_api_key" type="password" autocomplete="off" spellcheck="false"></label>
+          <label>모델 <small>비우면 기본 모델</small> <input name="translate_model" autocomplete="off" spellcheck="false"></label>
+        </fieldset>
+
+        <fieldset data-role="proofread">
+          <legend>2차 검증·교정</legend>
+          <label>서비스 <select name="proofread_provider"></select></label>
+          <label>API 키 <input name="proofread_api_key" type="password" autocomplete="off" spellcheck="false"></label>
+          <label>모델 <small>비우면 기본 모델</small> <input name="proofread_model" autocomplete="off" spellcheck="false"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>WordPress (게시할 홈페이지)</legend>
+          <label>주소 <input name="wp_base_url" type="url" placeholder="http://localhost:8080" autocomplete="off" spellcheck="false"></label>
+          <label>게시용 계정 <input name="wp_user" autocomplete="off" spellcheck="false"></label>
+          <label>애플리케이션 비밀번호 <small>로그인 비밀번호가 아닙니다</small>
+            <input name="wp_app_password" type="password" autocomplete="off" spellcheck="false"></label>
+          <div class="row"><button type="button" class="secondary" id="check">연결 확인</button>
+            <span id="check-result" role="status"></span></div>
+        </fieldset>
+
+        <p class="note">API 키와 비밀번호는 이 컴퓨터의 암호 저장소로 암호화해 저장합니다. 저장된 값은 다시 보여 주지 않으며, 칸을 비워 두면 그대로 유지됩니다.</p>
+        <p class="feedback" id="status" role="status"></p>
+        <div class="actions">
+          <button type="submit" id="save">저장하고 시작</button>
+          <button type="button" class="secondary" id="sample" hidden>샘플 모드로 둘러보기</button>
+        </div>
+        <p class="folder">데이터 폴더: <span id="folder"></span></p>
+      </form>
+    </main>
+  </body>
+</html>

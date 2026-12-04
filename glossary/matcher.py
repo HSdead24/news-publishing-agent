@@ -47,11 +47,16 @@ class Match:
     note: str = ""  # 출처 설명(예: '서강대 공식 영문 사이트의 총장 인사말'). 힌트와 확인 항목에 쓴다
 
 
+def _current_path() -> Path:
+    from .build import glossary_dir  # build는 openpyxl을 쓰므로 필요할 때 불러온다
+    return glossary_dir() / "glossary.json"
+
+
 class Glossary:
     """용어표. 파일이 바뀌면 다음 조회 때 다시 읽는다."""
 
     def __init__(self, path: Path | None = None):
-        self.path = Path(path) if path else GLOSSARY_PATH
+        self.path = Path(path) if path else _current_path()
         self._mtime = None
         self._entries: dict[str, dict] = {}
         self.meta: dict = {}

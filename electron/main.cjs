@@ -1,6 +1,12 @@
 const { app, BrowserWindow, dialog, ipcMain, screen, shell } = require('electron');
 const path = require('node:path');
 const { SCHEME, parseLink, connectDesktop } = require('./connection.cjs');
+const embedded = require('./embedded.cjs');
+
+// 앱 안에 서버가 들어 있으면(데스크톱 앱) 서버·메인 창·플로팅 창을 함께 띄운다.
+// 아니면 예전처럼 따로 켠 API 서버와 브라우저 웹앱에 붙는 플로팅 창만 띄운다.
+const EMBEDDED = embedded.isEmbedded();
+if (EMBEDDED) embedded.prepare();
 
 const WINDOW_WIDTH = 360;
 const WINDOW_HEIGHT = 306;
@@ -25,13 +31,14 @@ function baseUrl(option, fallback) {
   return url;
 }
 
-const api = baseUrl('EDITORIAL_API_URL', 'http://127.0.0.1:8000');
+let api = EMBEDDED ? null : baseUrl('EDITORIAL_API_URL', 'http://127.0.0.1:8000');
 const website = baseUrl('EDITORIAL_WEB_URL', 'http://127.0.0.1:5173');
-const destinations = new Map([
-  ['home', new URL('#/', website).href],
-  ['news', new URL('#/watch', website).href],
-  ...Object.keys(STAGES).map((stage) => [stage, new URL(`#/progress?stage=${stage}`, website).href]),
+const routes = new Map([
+  ['home', '#/'],
+  ['news', '#/watch'],
+  ...Object.keys(STAGES).map((stage) => [stage, `#/progress?stage=${stage}`]),
 ]);
+let desktopApp;
 
 let panel;
 let panelReady = false;
@@ -39,6 +46,7 @@ let desktop;
 let pairing = false;
 
 async function requestPage(route) {
+  if (!api) throw new Error('서버가 아직 시작되지 않았습니다.');
   const response = await fetch(new URL(route, api), {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
@@ -106,10 +114,12 @@ function createPanel() {
   panel.once('ready-to-show', () => {
     panel.show();
     panelReady = true;
+    desktopApp?.panelChanged();
   });
   panel.on('closed', () => {
     panel = undefined;
     panelReady = false;
+    desktopApp?.panelChanged();
   });
   panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   panel.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -122,10 +132,11 @@ ipcMain.handle('editorial:overview', (event) => {
 });
 
 ipcMain.handle('editorial:open', async (event, destination) => {
-  const url = destinations.get(destination);
-  if (event.sender !== panel?.webContents || !url) return false;
+  const route = routes.get(destination);
+  if (event.sender !== panel?.webContents || !route) return false;
+  if (EMBEDDED) return desktopApp.navigate(route); // 앱의 메인 창에서 연다
   try {
-    await shell.openExternal(url);
+    await shell.openExternal(new URL(route, website).href);
     return true;
   } catch {
     return false;
@@ -166,6 +177,13 @@ async function handleLink(command) {
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
+} else if (EMBEDDED) {
+  desktopApp = require('./desktop-app.cjs').start({
+    setApi: (url) => {
+      api = url ? new URL(url) : null;
+    },
+    panel: { open: createPanel, close: () => panel?.close(), isOpen: () => !!panel },
+  });
 } else {
   let initialLink = process.argv.map(parseLink).find(Boolean);
   function acceptLink(command) {

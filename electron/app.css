@@ -1,0 +1,90 @@
+/* 데스크톱 앱의 시작 화면과 설정 창 */
+:root {
+  color-scheme: light;
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font-size: 14px;
+  color: #23242c;
+  background: #fff;
+  --accent: #89243b;
+  --line: #e3e0e4;
+  --muted: #626571;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+h1 { margin: 0 0 12px; font-size: 20px; letter-spacing: -.02em; }
+button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:hover { background: #711b30; }
+button.secondary { background: #fff; color: var(--accent); }
+button.secondary:hover { background: #f8eef1; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid #596cb2; outline-offset: 2px; }
+.error { color: #a3203a; }
+.ok { color: #1f6b43; }
+
+/* 시작 화면 */
+.startup main {
+  display: grid;
+  min-height: 100vh;
+  padding: 40px;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.startup .brand {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  font: bold 34px Georgia, serif;
+}
+.startup p { max-width: 520px; margin: 0; color: var(--muted); line-height: 1.6; white-space: pre-line; }
+.startup .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.spinner {
+  width: 26px;
+  height: 26px;
+  margin-top: 8px;
+  border: 3px solid #eadde1;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 설정 창 */
+.settings main { max-width: 600px; margin: 0 auto; padding: 26px 28px 30px; }
+.settings .intro { margin: 0 0 16px; padding: 12px 14px; border-radius: 8px; background: #f8eef1; line-height: 1.6; }
+fieldset { margin: 0 0 14px; padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: 9px; }
+fieldset.muted { opacity: .55; }
+legend { padding: 0 6px; font-weight: 750; }
+fieldset label { display: grid; gap: 5px; margin-bottom: 11px; font-weight: 600; }
+fieldset label small, .choice small { color: var(--muted); font-weight: 400; }
+label.choice { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+input:not([type=radio]), select {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid #cfcad1;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+.row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.note, .folder { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.folder { word-break: break-all; }
+.feedback { min-height: 20px; margin: 6px 0; }
+.settings .actions { display: flex; gap: 8px; flex-wrap: wrap; }
