@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 import certifi
 import httpx
 
-from common.config import Settings, get_settings
+from common.config import Settings, get_settings, where
 from common.logging import get_logger
 
 log = get_logger("collector.client")
@@ -99,7 +99,7 @@ class SogangClient:
                 if code == 403:
                     raise CollectError(
                         "blocked", "서강대 서버가 요청을 거부했습니다. (HTTP 403) "
-                        "접속 환경을 확인하거나 .env의 HTTP_USER_AGENT를 확인하세요.")
+                        + where("접속 환경을 확인하거나 .env의 HTTP_USER_AGENT를 확인하세요.", "인터넷 연결을 확인하고, 계속되면 운영 담당자에게 알려 주세요."))
                 if code == 404:
                     raise CollectError("not_found", "요청한 데이터를 찾을 수 없습니다. (HTTP 404)")
                 if code == 429 or code >= 500:

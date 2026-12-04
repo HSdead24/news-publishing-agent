@@ -209,6 +209,7 @@ function serverEnv(values) {
   return Object.assign(env, {
     API_HOST: '127.0.0.1', API_PORT: String(port), API_CORS_ORIGINS: WEB_ORIGIN, WATCH_ENABLED: 'true',
     DATA_DIR: data, LOG_DIR: logs, GLOSSARY_DIR: glossary, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
+    EDITORIAL_DESKTOP: '1', // 안내 문구를 .env 대신 설정 화면 기준으로
   });
 }
 

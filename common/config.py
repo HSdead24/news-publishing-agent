@@ -15,6 +15,25 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+def in_desktop_app() -> bool:
+    """데스크톱 앱(electron/embedded.cjs)이 띄운 서버인지. 앱에는 .env가 없으므로 안내 문구를 '설정 화면' 기준으로 바꾼다."""
+    return os.getenv("EDITORIAL_DESKTOP") == "1"
+
+
+def where(env_text: str, app_text: str) -> str:
+    """안내 문구 중 설정 위치 부분: 개발 실행은 .env 기준, 데스크톱 앱은 설정 화면 기준."""
+    return app_text if in_desktop_app() else env_text
+
+
+# 데스크톱 앱에서 누락 항목을 보여 줄 때 쓰는 이름과 안내
+APP_HINTS = {
+    "TRANSLATE_API_KEY": ("1차 번역 API 키", "메뉴의 설정에서 1차 번역의 API 키를 입력하세요."),
+    "PROOFREAD_API_KEY": ("2차 검증 API 키", "메뉴의 설정에서 2차 검증·교정의 API 키를 입력하세요."),
+    "WP_BASE_URL": ("WordPress 주소", "메뉴의 설정에서 WordPress 주소를 입력하세요."),
+    "WP_USER": ("WordPress 게시용 계정", "메뉴의 설정에서 WordPress 게시용 계정을 입력하세요."),
+    "WP_APP_PASSWORD": ("WordPress 애플리케이션 비밀번호", "메뉴의 설정에서 애플리케이션 비밀번호를 입력하세요."),
+}
+
 # 항목 → 안내 문구 (누락 시 담당자에게 그대로 보여 줄 수 있는 설명)
 HINTS = {
     "TRANSLATE_API_KEY": "1차 번역에 쓸 API 키입니다. TRANSLATE_PROVIDER에 고른 서비스의 키를 .env의 TRANSLATE_API_KEY에 입력하세요.",
@@ -148,6 +167,9 @@ def require(*names: str, settings: Settings | None = None) -> Settings:
     s = settings or get_settings()
     missing = [n for n in names if not getattr(s, _ENV_FIELDS[n])]
     if missing:
-        lines = [f"- {n}: {HINTS.get(n, '값이 필요합니다.')}" for n in missing]
+        if in_desktop_app():
+            lines = [f"- {APP_HINTS[n][0]}: {APP_HINTS[n][1]}" if n in APP_HINTS else f"- {n}" for n in missing]
+        else:
+            lines = [f"- {n}: {HINTS.get(n, '값이 필요합니다.')}" for n in missing]
         raise ConfigError("필수 설정이 비어 있습니다.\n" + "\n".join(lines))
     return s

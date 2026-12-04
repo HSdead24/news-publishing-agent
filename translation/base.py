@@ -2,6 +2,8 @@
 import re
 from dataclasses import dataclass, field
 
+from common.config import where
+
 from .segments import Segment, inline_tags, plain_text
 
 
@@ -36,13 +38,16 @@ def wrap_api_error(e: Exception, provider: str) -> TranslateError:
     name = type(e).__name__
     detail = str(e)[:300]
     if name in ("AuthenticationError", "PermissionDeniedError"):
-        return TranslateError("auth", f"{provider} API 키가 올바르지 않거나 권한이 없습니다. .env의 키를 확인하세요.")
+        return TranslateError("auth", f"{provider} API 키가 올바르지 않거나 권한이 없습니다. "
+                             + where(".env의 키를 확인하세요.", "메뉴의 설정에서 API 키를 확인하세요."))
     if name == "RateLimitError":
         return TranslateError("rate_limit", f"{provider} 사용 한도를 넘었습니다. 잠시 뒤 다시 시도하거나 요금·한도를 확인하세요.")
     if name in ("APIConnectionError", "APITimeoutError"):
         return TranslateError("network", f"{provider} 서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요.")
     if name == "NotFoundError":
-        return TranslateError("model", f"{provider} 모델을 찾을 수 없습니다. .env의 모델 이름을 확인하세요. ({detail})")
+        return TranslateError("model", f"{provider} 모델을 찾을 수 없습니다. "
+                             + where(".env의 모델 이름을 확인하세요.", "메뉴의 설정에서 모델 이름을 확인하거나 비워 두세요.")
+                             + f" ({detail})")
     if name == "BadRequestError":
         return TranslateError("bad_request", f"{provider} 요청이 거부되었습니다. (잔액 부족 등일 수 있음) {detail}")
     return TranslateError("api", f"{provider} 호출 중 오류가 발생했습니다. ({name}: {detail})")
