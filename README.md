@@ -1,44 +1,55 @@
-# news-publishing-agent
+# 서강 기사 편집실
 
-국문 기사 영문 번역 및 담당자 승인 기반 게시 에이전트 (서강대학교 발전홍보팀 AI 에이전트 공모전)
+서강대학교 국문 기사를 영문으로 번역·교정하고, 담당자가 검토·승인한 기사를 사진과 캡션을 포함해 WordPress에 게시합니다.
 
-> 초안입니다. 전체 실행 방법은 12/5에 `docs/run.md`로 정리합니다. 설계는 [DESIGN.md](docs/collaboration/DESIGN.md)를 참고하세요.
->
-> **처음 보는 사람**: [문서안내.md](docs/collaboration/문서안내.md)(파일 지도). **웹앱 개발(LSJ)**: [LSJ전달사항.md](docs/collaboration/LSJ전달사항.md)부터.
+## 제출 버전 실행
 
-## 구성
+[공모전 제출 Release `v0.2.0-beta.1`](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1) · [같은 버전의 소스](https://github.com/HSdead24/news-publishing-agent/tree/v0.2.0-beta.1)
 
-| 폴더 | 역할 |
+1. Windows 10·11 x64에서는 [Windows ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.2.0-beta.1/sogang-editorial-win32-x64.zip)을 받습니다. ZIP을 폴더째 풀고 그 안의 **`Sogang Editorial.exe`**를 실행합니다.
+2. Apple Silicon Mac에서는 [Mac ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.2.0-beta.1/sogang-editorial-darwin-arm64.zip)을 받아 압축을 풀고 **Sogang Editorial** 앱을 엽니다.
+3. 첫 화면에서 **샘플 모드로 둘러보기**를 선택합니다. 기사 검색 → 번역 → 검토·명칭 확인 → 승인·게시 결과 흐름을 예시 자료로 체험할 수 있습니다. 샘플 모드에서는 번역 서비스나 WordPress 계정 없이 실행할 수 있습니다.
+
+[담당자 운영 매뉴얼](docs/operator-manual.md)에서 설치, 초기 설정, 기사 처리, 장애 대응과 인수인계 방법을 확인할 수 있습니다.
+
+### 실제 모드와 비용
+
+지정된 시험용 WordPress에 게시하려면 설정 창에서 **실제 모드**를 선택합니다. 인터넷 연결, 선택한 번역·교정 서비스의 API 키와 모델 사용 권한, WordPress URL·게시 계정·애플리케이션 비밀번호가 필요합니다. 기본 서비스는 번역에 OpenAI, 교정에 Anthropic을 사용합니다. WordPress 정보를 입력한 뒤 **연결 확인**을 누릅니다.
+
+기본 모델 조합의 AI 사용료는 기사당 약 **US$0.06**, 월 24건 기준 약 **US$1.5**로 추정합니다. 실제 비용은 모델·기사 길이·재시도 횟수에 따라 달라집니다.
+
+**공모전 제출용 소개자료** · 최종 PPT/PDF 링크 추가 예정
+
+## 소스에서 샘플 실행
+
+Python 3.11과 Node.js 22.12 이상이 필요합니다. 저장소 루트에서 아래 명령을 실행합니다.
+
+**macOS · Linux**
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+bash run.sh sample
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\run.ps1 sample
+```
+
+웹앱은 기본 `http://127.0.0.1:5173`, API 상태는 `http://127.0.0.1:8000/health`에서 확인합니다. 실행 스크립트는 필요한 웹앱 패키지를 처음 실행할 때 설치합니다.
+
+테스트, 시험 사이트, 데스크톱 빌드와 새 버전 배포는 [개발 문서](docs/development.md)를 참고하세요.
+
+## 소스 구성
+
+| 경로 | 역할 |
 | --- | --- |
-| `collector/` | 서강 뉴스·피플·연구 성과 기사 수집, 신규 기사 정기 감시 |
-| `translation/` | 직제기구표 용어 적용, Claude 번역, ChatGPT 교정 |
-| `glossary/` | 직제기구표(xlsx) → 용어표(`glossary.json`) 변환·갱신 |
-| `publisher/` | WordPress REST API 게시, 중복 방지 |
-| `wordpress/` | 시험용 WordPress (Docker) |
-| `api/` | 담당자 웹앱이 호출하는 HTTP 인터페이스 |
-| `common/` | 설정, 공통 데이터 모델, SQLite 저장소, 로깅 |
-| `contracts/` | 담당자 웹앱과 합의한 데이터 예시 |
-
-## 준비
-
-```bash
-pip install -r requirements.txt
-cp .env.example .env     # API 키 등을 채운다 (.env는 git에 올리지 않는다)
-```
-
-필요한 계정·키: Anthropic(Claude) API 키, OpenAI(ChatGPT) API 키, WordPress 게시용 계정.
-
-## 용어표 갱신
-
-직제기구표가 개편되면 새 xlsx를 `glossary/`에 넣고 실행합니다. 이전 용어표와 비교해 추가·변경·삭제 항목을 보여 줍니다.
-
-```bash
-python -m glossary.build              # 적용
-python -m glossary.build --dry-run    # 변경 내역만 확인
-```
-
-## 테스트
-
-```bash
-python -m pytest
-```
+| `webapp/`, `electron/`, `desktop/` | 담당자 화면, 데스크톱 앱, 내장 서버 패키징 |
+| `api/`, `common/` | HTTP API, 설정, SQLite 저장소 |
+| `collector/`, `translation/`, `glossary/`, `publisher/` | 기사 수집·번역·명칭 처리·WordPress 게시 |
+| `contracts/`, `tests/` | 샘플 모드 응답, 테스트 |
+| `wordpress/`, `.github/workflows/desktop-windows.yml` | 시험 사이트 구성, Windows 빌드 절차 |

@@ -352,11 +352,10 @@ def test_new_articles_are_unseen_until_the_watch_page_is_opened(live):
     assert watch()["has_unseen"] is True
 
 
-def test_live_glossary_endpoints(live):
+def test_live_glossary_endpoints(live, glossary_workbook):
     g = live.client.get("/glossary").json()
     assert g["entries"] == 257 and g["ambiguous"][0]["ko"] == "대학원"
-    xlsx = (ROOT / "glossary" / "직제기구표_20261007.xlsx").read_bytes()
-    p = live.client.post("/glossary/preview", files={"file": ("직제기구표.xlsx", xlsx)}).json()
+    p = live.client.post("/glossary/preview", files={"file": ("직제기구표.xlsx", glossary_workbook)}).json()
     assert p["entries"] == 257 and p["added"] == [] and len(p["upload_id"]) == 32
     a = live.client.post("/glossary/apply", json={"upload_id": p["upload_id"], "filename": "직제기구표.xlsx"}).json()
     assert a["applied"] and live.client.get("/glossary/history").json()["history"][0]["history_id"] == a["history_id"]

@@ -1,0 +1,49 @@
+# 서강 기사 편집실 개발·인수인계 안내
+
+## 제출 버전
+
+제출 실행본은 GitHub Release [v0.2.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1)의 Windows x64·Apple Silicon Mac ZIP입니다. 태그는 커밋 `ba23f81`을 가리킵니다. 제출 당시 코드를 확인하려면 해당 태그의 소스를 사용합니다. 이후 수정은 현재 개발 브랜치에서 진행합니다.
+
+## 코드 위치
+
+| 경로 | 유지보수 작업 |
+| --- | --- |
+| `webapp/src/` | 기사 검색, 초안 편집·명칭 확인·게시·진행상황 화면 |
+| `electron/`, `desktop/` | 설정 창, 메인·플로팅 창, 내장 API 서버 시작과 패키징 |
+| `api/main.py`, `api/backend.py`, `common/store.py` | HTTP 경로, 샘플·실제 동작, SQLite 저장 |
+| `collector/`, `translation/` | 기사 수집·감시, 모델 연결과 번역·교정 지시문 |
+| `glossary/`, `publisher/` | 용어표·인명·확인된 명칭, WordPress 미디어·글 등록 및 재시도 |
+| `contracts/`, `tests/` | 샘플 모드 응답, 수집·번역·게시·API 회귀 테스트 |
+
+## 개발 환경
+
+저장소 루트에서 Python 3.11 가상환경과 Node.js 22.12 이상을 사용합니다. 기본 의존성은 `requirements.txt`, 패키징까지 할 때는 `requirements-desktop.txt`를 설치합니다.
+
+| 작업 | macOS · Linux | Windows PowerShell |
+| --- | --- | --- |
+| 가상환경 생성 | `python3.11 -m venv .venv` | `py -3.11 -m venv .venv` |
+| 파이썬 의존성 설치 | `.venv/bin/python -m pip install -r requirements.txt` | `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` |
+| 샘플 실행 | `bash run.sh sample` | `.\run.ps1 sample` |
+| 플로팅 창 포함 | `bash run.sh sample --desktop` | `.\run.ps1 sample -Desktop` |
+| 백엔드 회귀 | `.venv/bin/python -m pytest -q` | `.\.venv\Scripts\python.exe -m pytest -q` |
+
+스크립트는 필요한 npm 의존성을 처음 실행할 때 설치합니다. 웹앱 기본 주소는 `http://127.0.0.1:5173`, API는 `http://127.0.0.1:8000`입니다. `/health`의 `mode`가 `sample`인지 확인하고, API 명세는 `/docs`에서 봅니다. 종료는 실행 터미널에서 `Ctrl+C`를 사용합니다. 웹앱 빌드만 확인할 때는 `npm --prefix webapp ci` 후 `npm --prefix webapp run build`를 실행합니다.
+
+## 시험용 WordPress와 실제 모드
+
+`.env.example`을 `.env`로 복사해 필요한 항목을 로컬에서 채웁니다. 실제 수집·번역·게시에는 인터넷, 단계별 AI API 키·모델 권한, WordPress 게시 권한이 필요합니다. 로컬 시험 사이트를 쓸 경우 Docker Compose v2를 준비하고 macOS·Linux에서는 `bash wordpress/wp.sh up`, Windows에서는 `.\wordpress\wp.ps1 up`을 실행합니다. 생성된 `WP_BASE_URL`, `WP_USER`, `WP_APP_PASSWORD` 값을 로컬 설정에 넣습니다. 데스크톱 앱은 **설정… → 연결 확인**을 사용합니다. 개발 서버·CLI는 `python -m publisher check`로 연결을 확인할 수 있습니다.
+
+회귀 확인에는 사진·캡션이 있는 기사로 검색 → 검토·편집 → 명칭 확정 → 게시 성공·실패·결과 불명과 같은 승인본 재시도를 포함합니다. 외부 서비스가 필요한 확인은 지정된 시험 사이트와 승인된 계정을 사용합니다. 설정과 로그·SQLite·이미지는 Git에 포함하지 않습니다.
+
+## 기본 용어표 갱신
+
+앱의 기본 용어표는 `glossary/glossary.json`입니다. 학교에서 받은 원본 직제기구표는 로컬에 보관합니다. 새 파일을 받으면 프로젝트 루트에서 `python -m glossary.build "직제기구표의 실제 경로.xlsx" --dry-run`으로 변경 내역을 확인하고, 적용할 때 같은 명령에서 `--dry-run`을 뺍니다. 회귀 테스트는 기본 용어표로 검증용 Excel을 생성합니다.
+
+## 데스크톱 패키징과 향후 배포
+
+1. 대상 OS에서 Python 가상환경에 `requirements-desktop.txt`를 설치한 뒤 `npm --prefix webapp ci`와 `npm --prefix electron ci`를 실행합니다.
+2. `npm --prefix electron run package-app`으로 웹앱·PyInstaller 서버·Electron 앱을 묶습니다. Windows x64는 Windows에서, Apple Silicon Mac은 Apple Silicon에서 빌드합니다. 결과는 `electron/dist/app/sogang-editorial-<platform>-<arch>.zip`입니다.
+3. Windows 자동 빌드는 [desktop-windows 워크플로](../.github/workflows/desktop-windows.yml)의 수동 실행을 사용할 수 있습니다. 현재 설정은 `v*` 태그의 빌드 결과를 그 태그의 Release에 첨부합니다.
+4. 다음 배포 때는 검증한 커밋을 새 버전 태그로 지정하고, 해당 태그에서 만든 ZIP을 Release에 연결합니다. Windows에서는 ZIP 전체를 풀어 **Sogang Editorial.exe**가 뜨는지 확인한 뒤 샘플 모드 및 진행상황·플로팅 창 이동을 점검합니다.
+
+현행 사용자 흐름은 [담당자 운영 매뉴얼](operator-manual.md)에 정리했습니다.

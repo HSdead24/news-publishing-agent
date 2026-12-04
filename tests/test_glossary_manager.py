@@ -13,7 +13,6 @@ from glossary.manager import GlossaryManager
 from glossary.matcher import Glossary
 
 ROOT = Path(__file__).resolve().parent.parent
-XLSX = ROOT / "glossary" / "직제기구표_20261007.xlsx"
 
 
 @pytest.fixture
@@ -24,12 +23,13 @@ def mgr(tmp_path):
     return GlossaryManager(replace(get_settings(), data_dir=tmp_path), glossary_dir=gdir)
 
 
-def modified_xlsx(change=None, drop_sheet=False) -> bytes:
-    wb = openpyxl.load_workbook(XLSX)
+def modified_xlsx(workbook, change=None, missing_sheet=False) -> bytes:
+    wb = openpyxl.load_workbook(io.BytesIO(workbook))
     if change:
-        wb["조직도"][change[0]] = change[1]
-    if drop_sheet:
-        del wb["조직도"]
+        row = next(row for row in wb["조직도"].iter_rows() if row[0].value == "발전홍보팀")
+        row[1].value = change
+    if missing_sheet:
+        wb["조직도"].title = "다른 시트"
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -40,17 +40,16 @@ def test_current_reports_ambiguous_terms(mgr):
     assert cur["entries"] == 257 and cur["ambiguous"][0]["ko"] == "대학원"
 
 
-def test_preview_same_file_has_no_changes_and_does_not_touch_glossary(mgr):
+def test_preview_same_file_has_no_changes_and_does_not_touch_glossary(mgr, glossary_workbook):
     before = mgr.path.read_text(encoding="utf-8")
-    p = mgr.preview(XLSX.read_bytes(), "직제기구표_20261007.xlsx")
+    p = mgr.preview(glossary_workbook, "직제기구표_20261007.xlsx")
     assert p["entries"] == 257 and p["added"] == p["changed"] == p["removed"] == []
     assert p["ambiguous"][0]["ko"] == "대학원" and len(p["upload_id"]) == 32
     assert mgr.path.read_text(encoding="utf-8") == before
 
 
-def test_preview_apply_changes_translation_matching_and_keeps_history(mgr):
-    # 발전홍보팀의 영문명을 바꾼 새 직제기구표 (O41이 발전홍보팀의 영문명 칸)
-    new = modified_xlsx(("O41", "Office of Communications"))
+def test_preview_apply_changes_translation_matching_and_keeps_history(mgr, glossary_workbook):
+    new = modified_xlsx(glossary_workbook, "Office of Communications")
     p = mgr.preview(new, "직제기구표_새.xlsx")
     assert p["changed"] == [{"ko": "발전홍보팀", "old_en": "Office of Public Affairs", "new_en": "Office of Communications"}]
     assert Glossary(mgr.path).find("발전홍보팀이")[0].en == "Office of Public Affairs"  # 아직 적용 전
@@ -65,8 +64,8 @@ def test_preview_apply_changes_translation_matching_and_keeps_history(mgr):
     assert list(mgr.sources_dir.glob("*직제기구표_새.xlsx"))  # 원본 파일 보관
 
 
-def test_rollback_restores_previous_and_is_itself_reversible(mgr):
-    p = mgr.preview(modified_xlsx(("O41", "Office of Communications")), "새.xlsx")
+def test_rollback_restores_previous_and_is_itself_reversible(mgr, glossary_workbook):
+    p = mgr.preview(modified_xlsx(glossary_workbook, "Office of Communications"), "새.xlsx")
     applied = mgr.apply(p["upload_id"], "새.xlsx")
     back = mgr.rollback(applied["history_id"])
     assert back["rolled_back"] and Glossary(mgr.path).find("발전홍보팀이")[0].en == "Office of Public Affairs"
@@ -75,11 +74,11 @@ def test_rollback_restores_previous_and_is_itself_reversible(mgr):
     assert Glossary(mgr.path).find("발전홍보팀이")[0].en == "Office of Communications"
 
 
-def test_invalid_files_are_rejected_with_readable_messages(mgr):
+def test_invalid_files_are_rejected_with_readable_messages(mgr, glossary_workbook):
     with pytest.raises(GlossaryError, match="엑셀"):
         mgr.preview(b"not an excel file", "x.xlsx")
     with pytest.raises(GlossaryError, match="조직도"):
-        mgr.preview(modified_xlsx(drop_sheet=True), "x.xlsx")
+        mgr.preview(modified_xlsx(glossary_workbook, missing_sheet=True), "x.xlsx")
     with pytest.raises(GlossaryError, match="빈 파일"):
         mgr.preview(b"", "x.xlsx")
     assert not list(mgr.upload_dir.glob("*.xlsx"))  # 거부된 파일은 남기지 않는다

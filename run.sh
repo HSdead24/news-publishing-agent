@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 서강 기사 편집실을 한 번에 실행한다 (macOS·Linux). Windows는 run.ps1을 쓴다. 자세한 안내는 docs/run.md.
+# 서강 기사 편집실을 한 번에 실행한다 (macOS·Linux). Windows는 run.ps1을 쓴다. 자세한 안내는 README.md.
 #   bash run.sh             .env 설정대로 실행 (API_MODE=live면 실제 수집·번역·게시)
 #   bash run.sh sample      샘플 모드 (API 키 없이 화면 확인)
 #   bash run.sh --desktop   플로팅 창(Electron)도 함께 실행 (sample과 같이 쓸 수 있음)
@@ -44,7 +44,7 @@ wait_url() {  # wait_url <주소> <최대 초> <확인할 PID>
 }
 
 # ── 준비 확인 ─────────────────────────────────────────
-[ -x .venv/bin/python ] || fail "가상환경(.venv)이 없습니다. docs/run.md의 '처음 한 번 준비'를 먼저 진행하세요."
+[ -x .venv/bin/python ] || fail "가상환경(.venv)이 없습니다. README.md의 '소스에서 샘플 실행'을 참고하세요."
 command -v node >/dev/null 2>&1 || fail "Node.js를 찾을 수 없습니다. Node.js 22.12 이상을 설치하세요."
 [ -f .env ] || echo "[run] .env가 없습니다. 샘플 모드가 아니면 cp .env.example .env 후 값을 채우세요."
 
