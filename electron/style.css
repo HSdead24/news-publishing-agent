@@ -24,7 +24,7 @@ body {
 .titlebar {
   display: flex;
   min-height: 54px;
-  padding: 0 12px 0 17px;
+  padding: 0 12px 0 13px;
   align-items: center;
   gap: 8px;
   border-bottom: 1px solid var(--line);
@@ -85,10 +85,22 @@ main {
   text-decoration: none;
 }
 .row.interactive:hover { background: #f8eef1; }
+.row.stage { border-radius: 6px; color: inherit; text-decoration: none; }
+.row.stage:hover { background: #f5f4f6; }
+.row.stage .arrow { color: var(--muted); }
 .arrow { margin-left: 2px; font-size: 11px; }
 .count { color: #23242c; font-weight: 720; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .count.has-failures { color: var(--accent); }
-.count.has-new-articles { background: linear-gradient(transparent 48%, #ffe388 48%, #ffe388 90%, transparent 90%); }
+.count.none { color: #a3a5ad; font-weight: 500; }
+.count.new-badge {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .06em;
+}
 
 footer {
   display: flex;

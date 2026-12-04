@@ -5,7 +5,14 @@ const { SCHEME, parseLink, connectDesktop } = require('./connection.cjs');
 const WINDOW_WIDTH = 360;
 const WINDOW_HEIGHT = 306;
 const ARTICLE_LIMIT = 200;
-const STAT_FIELDS = ['review_pending', 'needs_confirmation', 'published_today', 'publish_failed'];
+// 진행상황 단계별 상태. 웹앱 현재 진행상황(webapp/src/progress/progress.js의 groups)과 같게 유지한다.
+// missing(홈페이지에서 사라진 게시 글)은 서버 /progress가 WordPress를 확인해 정한다.
+const STAGES = {
+  translating: ['queued', 'running'],
+  review: ['review', 'publishing'],
+  published: ['published'],
+  problem: ['translate_failed', 'interrupted', 'publish_failed', 'publish_unknown', 'missing'],
+};
 
 function baseUrl(option, fallback) {
   const url = new URL(process.env[option] || fallback);
@@ -23,7 +30,7 @@ const website = baseUrl('EDITORIAL_WEB_URL', 'http://127.0.0.1:5173');
 const destinations = new Map([
   ['home', new URL('#/', website).href],
   ['news', new URL('#/watch', website).href],
-  ['review', new URL('#/review', website).href],
+  ...Object.keys(STAGES).map((stage) => [stage, new URL(`#/progress?stage=${stage}`, website).href]),
 ]);
 
 let panel;
@@ -42,23 +49,25 @@ async function requestPage(route) {
 
 async function overview() {
   try {
-    const [stats, found] = await Promise.all([
-      requestPage('stats/today'),
+    const [progress, found] = await Promise.all([
+      requestPage('progress'),
       requestPage(`watch/new?today=true&limit=${ARTICLE_LIMIT}`),
     ]);
-    if (stats.mode !== found.mode || !['live', 'sample'].includes(stats.mode)) {
+    if (progress.mode !== found.mode || !['live', 'sample'].includes(progress.mode)) {
       throw new Error('서버 실행 모드를 확인할 수 없습니다.');
     }
-
-    const count = found.data.count;
-    const counts = Object.fromEntries(STAT_FIELDS.map((field) => [field, stats.data[field]]));
-    if ([count, ...Object.values(counts)].some((number) => !Number.isSafeInteger(number) || number < 0)) {
+    const { articles } = progress.data;
+    if (!Array.isArray(articles) || typeof found.data.has_unseen !== 'boolean') {
       throw new Error('서버 집계 형식을 확인할 수 없습니다.');
     }
+    const counts = Object.fromEntries(Object.entries(STAGES).map(
+      ([stage, states]) => [stage, articles.filter((item) => states.includes(item?.state)).length],
+    ));
     return {
       ok: true,
-      counts: { new_articles: count >= ARTICLE_LIMIT ? `${ARTICLE_LIMIT}+` : count, ...counts },
-      mode: stats.mode,
+      hasNew: found.data.has_unseen,
+      counts,
+      mode: progress.mode,
       updatedAt: new Date().toISOString(),
     };
   } catch {

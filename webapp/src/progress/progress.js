@@ -1,5 +1,5 @@
 import { request } from '../api/client.js';
-import { canRepublish, checkPosts, confirmRepublish, missingNote, noApprovedNote, republish } from '../review/republish.js';
+import { canRepublish, confirmRepublish, missingNote, noApprovedNote, republish } from '../review/republish.js';
 import { publishState, recordFor } from '../review/storage.js';
 import { boards, escapeHtml as e, httpUrl, koreanTime, messageOf, report } from '../ui.js';
 
@@ -26,26 +26,31 @@ export function progressHash() {
   return lastHash;
 }
 
+// 단계 구분(groups)과 홈페이지에서 사라진 글(missing) 판단은 서버 /progress 결과를 그대로 쓴다.
+// 플로팅 창(electron/main.cjs의 STAGES)도 같은 결과로 세므로 두 화면의 건수가 같다.
 // 승인·확인 항목은 브라우저에도 저장되므로, 서버에 아직 없는 내용은 브라우저 기록으로 보탠다.
 // 게시 상태는 list.js와 같은 기준(publishState)을 쓴다.
-function withLocalRecord(item, posts) {
+function withLocalRecord(item) {
   const record = recordFor(item.article_id);
   const busy = ['queued', 'running'].includes(item.state);
-  const state = busy ? item.state
-    : publishState(item.article_id, { publishing: item.state === 'publishing', publish: item.publish }) ?? item.state;
+  const local = busy ? item.state
+    : publishState(item.article_id, {
+      publishing: item.state === 'publishing', publish: item.publish,
+    }) ?? (item.state === 'missing' ? 'published' : item.state);
+  // 서버가 게시 완료 글이 홈페이지에서 사라졌다고 판단했으면 그대로 따른다
+  const state = local === 'published' && item.state === 'missing' ? 'missing' : local;
   const shown = {
     ...item,
     state,
     message: state === item.state ? item.message : state === 'publishing' ? null : record.result?.error,
     confirm_count: record.edited?.items.length ?? item.confirm_count,
   };
-  // 게시 완료 기사는 WordPress 확인 결과를 보탠다
-  const post = state === 'published' ? posts.get(item.article_id) : undefined;
-  if (post?.state === 'missing') {
+  const { post } = item;
+  if (state === 'missing' && post) {
     const note = canRepublish(item.article_id, post) ? '' : ` ${noApprovedNote}`;
-    return { ...shown, state: 'missing', post, message: `${missingNote(post)}${note}` };
+    return { ...shown, message: `${missingNote(post)}${note}` };
   }
-  return post?.state === 'unknown' ? { ...shown, message: '홈페이지 확인 불가' } : shown;
+  return state === 'published' && post?.state === 'unknown' ? { ...shown, message: '홈페이지 확인 불가' } : shown;
 }
 
 function actions(item) {
@@ -114,9 +119,7 @@ export async function progressList(container, signal, query) {
   let timer;
   let latest = 0;
   let notice = '';
-  const posts = new Map(); // WordPress 확인 결과
-  const checkedPosts = new Set(); // 자동 갱신 때마다 WordPress에 묻지 않는다
-  const view = () => articles.map((item) => withLocalRecord(item, posts));
+  const view = () => articles.map(withLocalRecord);
   let stage = groups.some(([key]) => key === query.get('stage')) ? query.get('stage') : '';
 
   function show() {
@@ -164,24 +167,10 @@ export async function progressList(container, signal, query) {
       if (signal.aborted || sequence !== latest) return;
       report(status, messageOf(error), true);
     }
-    checkPublished();
     // 번역 중이거나 게시 중인 기사가 있을 때만 자동으로 갱신한다
     if (articles && view().some((item) => ['queued', 'running', 'publishing'].includes(item.state))) {
       timer = setTimeout(load, REFRESH_MS);
     }
-  }
-
-  // 목록을 먼저 보여 주고, 게시 완료 기사가 홈페이지에 남아 있는지는 뒤에 확인한다. (같은 게시 기록은 한 번만)
-  async function checkPublished() {
-    if (!articles) return;
-    const key = (item) => `${item.article_id}:${item.publish_id}`;
-    const targets = articles.filter((item) => item.state === 'published' && !checkedPosts.has(key(item)));
-    if (!targets.length) return;
-    targets.forEach((item) => checkedPosts.add(key(item)));
-    const found = await checkPosts(targets.map((item) => item.article_id));
-    if (signal.aborted) return;
-    for (const [id, post] of Object.entries(found)) posts.set(id, post);
-    show();
   }
 
   tbody.onclick = async (event) => {
@@ -190,7 +179,7 @@ export async function progressList(container, signal, query) {
     const id = button.closest('tr').dataset.id;
     const item = articles.find((entry) => entry.article_id === id);
     if (!item) return;
-    const post = posts.get(id);
+    const { post } = item;
     if (button.dataset.action === 'republish' && (!post || !confirmRepublish(post))) return;
     button.disabled = true;
     notice = '';
@@ -199,7 +188,6 @@ export async function progressList(container, signal, query) {
         const pending = republish(id, post);
         show(); // '게시 중'으로 표시
         const result = await pending;
-        posts.delete(id);
         if (result.status !== 'success') notice = `${item.title_ko}: ${result.error}`;
       } else if (button.dataset.action === 'retry') {
         await request(`/articles/${encodeURIComponent(id)}/translate`, { method: 'POST' });

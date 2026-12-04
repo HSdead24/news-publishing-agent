@@ -18,11 +18,11 @@
 | `collect_not_found` | 수집 | 삭제되었거나 없는 기사 | 기사 번호 확인, 다시 검색 |
 | `translate_auth` | 번역·교정 | API 키가 틀렸거나 권한 없음 | `.env`의 해당 키 확인(Claude/OpenAI/Gemini) |
 | `translate_rate_limit` | 번역·교정 | 사용 한도 초과(무료 사용량 포함) | 잠시 뒤 다시 시도, 요금·한도 확인. 실패한 단계부터 이어서 진행됨 |
-| `translate_model` | 번역·교정 | 모델 이름이 틀림 | `.env`의 `CLAUDE_MODEL`/`OPENAI_MODEL`/`GEMINI_MODEL` 확인 |
+| `translate_model` | 번역·교정 | 모델 이름이 틀림 | `.env`의 `TRANSLATE_MODEL`/`PROOFREAD_MODEL` 확인 (비우면 서비스 기본 모델) |
 | `translate_bad_request` | 번역·교정 | 요청 거부(잔액 부족 등) | 메시지의 원인 확인, 결제·크레딧 확인 |
 | `translate_too_long` | 번역·교정 | 기사가 너무 길어 응답이 끊김 | 다시 시도. 반복되면 개발자에게 문의(문단 묶음 크기 조정) |
 | `translate_bad_output` | 번역·교정 | 모델이 형식에 맞지 않는 결과를 3번 연속 돌려줌 | 다시 시도. 같은 기사에서 반복되면 `force`로 처음부터 |
-| `translate_setup` | 번역·교정 | 패키지 미설치, `TRANSLATE_PROVIDER` 값 오류 | `pip install -r requirements.txt`, `.env` 확인 |
+| `translate_setup` | 번역·교정 | 패키지 미설치, `TRANSLATE_PROVIDER`·`PROOFREAD_PROVIDER` 값 오류(`anthropic`·`openai`·`gemini`만 가능) | `pip install -r requirements.txt`, `.env` 확인 |
 | `publish_*` / 게시 결과의 `failed_stage` | 게시 | 아래 "게시 실패" 참고 | |
 | `glossary` | 용어표 | 용어표 파일 없음·손상, 잘못된 직제기구표 업로드 | 아래 "용어표" 참고 |
 | `validation` | 요청 | 날짜 형식, 기간(최대 31일), 기사 번호 불일치 등 | 메시지의 항목 수정 |

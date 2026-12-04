@@ -181,6 +181,20 @@ th.select-cell, td.select-cell { width: 1%; padding-right: 2px; }
 [contenteditable=true] { border: 1px solid #cfd0da; border-radius: 8px; padding: 11px 12px; overflow-wrap: anywhere; min-height: 44px; }
 #draft-title { font-weight: 650; }
 #draft-body { min-height: 235px; }
+.editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 5px 6px; border: 1px solid #cfd0da; border-bottom: 0; border-radius: 8px 8px 0 0; background: #f7f7f9; }
+.editor-toolbar + [contenteditable=true] { border-radius: 0 0 8px 8px; }
+.editor-toolbar button { width: 34px; min-height: 32px; padding: 0; border-color: transparent; background: transparent; color: #343440; }
+.editor-toolbar button:hover { background: #ebe6ea; color: var(--accent); }
+.editor-toolbar button[aria-pressed=true] { background: #f3e3e9; border-color: #e2c3cf; color: var(--accent); }
+.editor-toolbar button:disabled { background: transparent; border-color: transparent; }
+.editor-toolbar svg { display: block; }
+.editor-toolbar .glyph { font: 700 1.05rem/1 Georgia, 'Times New Roman', serif; }
+.editor-toolbar .glyph.italic { font-style: italic; }
+.editor-toolbar .glyph.underline { text-decoration: underline; text-underline-offset: 2px; }
+.editor-toolbar .glyph.heading { font-family: inherit; font-weight: 800; }
+.editor-toolbar .tool-sep { width: 1px; height: 20px; margin: 0 4px; background: #d7d8e0; }
+.article-content h2 { margin: 1.1em 0 .5em; font-size: 1.15em; }
+.article-content ul, .article-content ol { margin: 0 0 .8em; padding-left: 1.4em; }
 .article-content { line-height: 1.72; overflow-wrap: anywhere; }
 .article-content p { margin: 0 0 .8em; }
 .article-content figure { margin: 16px 0; }
@@ -209,7 +223,7 @@ mark { background: #ffe6a2; color: #3a2b0c; border-radius: 2px; }
 .preview { max-width: 790px; margin: 0 auto 17px; padding: 28px clamp(20px, 5vw, 52px); }
 .preview-heading { border-bottom: 1px solid var(--line); margin-bottom: 19px; padding-bottom: 16px; }
 .preview-heading span { color: var(--muted); font-size: .87rem; }
-.preview h2 { font-size: clamp(1.35rem, 3vw, 2.1rem); margin-top: 6px; }
+.preview-heading h2 { font-size: clamp(1.35rem, 3vw, 2.1rem); margin-top: 6px; }
 .result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; padding: 13px 16px; margin-top: 15px; border-radius: 8px; font-size: .87rem; }
 .result.success { color: #22614a; background: #e6f4ed; }
 .result.failure { color: #932940; background: #fce9ed; }

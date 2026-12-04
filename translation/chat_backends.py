@@ -1,6 +1,7 @@
 """모델 서비스 연결(어댑터). 번역·교정 단계는 서비스를 모르고 `json(system, messages, schema, name)`만 부른다.
 
 서비스를 추가하거나 바꾸려면 이 파일에 같은 모양의 클래스를 더하고 factory.py에 연결하면 된다.
+키와 모델은 factory.py가 단계별 설정(TRANSLATE_*, PROOFREAD_*)에서 골라 넘긴다.
 - AnthropicChat   : Claude. 구조화 출력(output_config.format)으로 정해진 JSON 형식을 보장한다.
                     (도구 강제 호출은 Sonnet·Opus 5.5, Fable 5.2가 400으로 거부해 쓰지 않는다.)
 - OpenAICompatChat: OpenAI 호환 형식을 쓰는 서비스(OpenAI, Gemini 등). 엄격한 JSON 스키마 응답을 쓰고,
@@ -9,7 +10,6 @@
 """
 import json
 
-from common.config import Settings, get_settings, require
 from common.logging import get_logger
 
 from .base import TranslateError, wrap_api_error
@@ -27,14 +27,12 @@ class AnthropicChat:
         self.client, self.model, self.max_tokens = client, model, max_tokens
 
     @classmethod
-    def from_settings(cls, settings: Settings | None = None, *, api_key: str | None = None) -> "AnthropicChat":
-        s = require("CLAUDE_MODEL", settings=settings or get_settings())
-        key = api_key if api_key is not None else require("ANTHROPIC_API_KEY", settings=s).anthropic_api_key
+    def create(cls, api_key: str, model: str) -> "AnthropicChat":
         try:
             import anthropic
         except ImportError:
             raise TranslateError("setup", "anthropic 패키지가 없습니다. `pip install -r requirements.txt`를 실행하세요.")
-        return cls(anthropic.Anthropic(api_key=key, max_retries=3, timeout=120.0), s.claude_model)
+        return cls(anthropic.Anthropic(api_key=api_key, max_retries=3, timeout=120.0), model)
 
     def json(self, system: str, messages: list[dict], schema: dict, name: str) -> dict:
         try:
@@ -72,16 +70,12 @@ class OpenAICompatChat:
         self.client, self.model, self.label = client, model, label
 
     @classmethod
-    def openai(cls, settings: Settings | None = None, *, api_key: str | None = None) -> "OpenAICompatChat":
-        s = require("OPENAI_MODEL", settings=settings or get_settings())
-        key = api_key if api_key is not None else require("OPENAI_API_KEY", settings=s).openai_api_key
-        return cls(make_openai_client(key), s.openai_model, "OpenAI")
+    def openai(cls, api_key: str, model: str) -> "OpenAICompatChat":
+        return cls(make_openai_client(api_key), model, "OpenAI")
 
     @classmethod
-    def gemini(cls, settings: Settings | None = None, *, api_key: str | None = None) -> "OpenAICompatChat":
-        s = require("GEMINI_MODEL", settings=settings or get_settings())
-        key = api_key if api_key is not None else require("GEMINI_API_KEY", settings=s).gemini_api_key
-        return cls(make_openai_client(key, GEMINI_BASE_URL), s.gemini_model, "Gemini")
+    def gemini(cls, api_key: str, model: str) -> "OpenAICompatChat":
+        return cls(make_openai_client(api_key, GEMINI_BASE_URL), model, "Gemini")
 
     def json(self, system: str, messages: list[dict], schema: dict, name: str) -> dict:
         msgs = [{"role": "system", "content": system}] + messages

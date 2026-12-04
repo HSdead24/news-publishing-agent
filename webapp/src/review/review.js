@@ -15,6 +15,39 @@ const stages = {
 };
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// 본문 서식 도구 막대. 많이 쓰는 편집기(Google Docs, Word)의 아이콘과 순서를 따른다.
+const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+const icon = (shapes) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none"
+  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;
+const linkShape = '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>';
+const toolGroups = [
+  [
+    ['undo', '실행 취소', `${mod}+Z`, icon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>')],
+    ['redo', '다시 실행', mod === '⌘' ? '⌘+Shift+Z' : 'Ctrl+Y', icon('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>')],
+  ],
+  [
+    ['bold', '굵게', `${mod}+B`, '<span class="glyph bold">B</span>', true],
+    ['italic', '기울임', `${mod}+I`, '<span class="glyph italic">I</span>', true],
+    ['underline', '밑줄', `${mod}+U`, '<span class="glyph underline">U</span>', true],
+  ],
+  [['heading', '소제목', '다시 누르면 문단', '<span class="glyph heading">H</span>', true]],
+  [
+    ['insertUnorderedList', '글머리 목록', '', icon('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>'), true],
+    ['insertOrderedList', '번호 목록', '', icon('<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.5 5 4v4" stroke-width="1.6"/><path d="M3.5 11a1.2 1.2 0 0 1 2.3.5c0 .8-2.3 1.7-2.3 2.5h2.4" stroke-width="1.6"/><path d="M3.6 16.4h2l-1.1 1.3a1.1 1.1 0 1 1-1 1.7" stroke-width="1.6"/>'), true],
+  ],
+  [
+    ['link', '링크', '글자를 선택한 뒤', icon(linkShape)],
+    ['unlink', '링크 해제', '', icon(`${linkShape}<path d="M3 3l18 18"/>`)],
+  ],
+];
+
+function toolbarMarkup() {
+  const button = ([command, name, hint, glyph, toggle]) => `<button type="button" data-command="${command}"
+    aria-label="${name}" title="${hint ? `${name} (${hint})` : name}" ${toggle ? 'aria-pressed="false"' : ''}>${glyph}</button>`;
+  return `<div class="editor-toolbar" role="toolbar" aria-label="본문 서식" aria-controls="draft-body">
+    ${toolGroups.map((group) => group.map(button).join('')).join('<span class="tool-sep" aria-hidden="true"></span>')}</div>`;
+}
+
 function articlePath(id) {
   return `/articles/${encodeURIComponent(id)}`;
 }
@@ -206,6 +239,7 @@ export async function review(container, id, signal, fromProgress = false) {
           <div class="edit-field"><label id="english-title">영문 제목</label>
             <div role="textbox" aria-labelledby="english-title" contenteditable="true" lang="en" id="draft-title"></div></div>
           <div class="edit-field"><label id="english-body">영문 본문</label>
+            ${toolbarMarkup()}
             <div role="textbox" aria-labelledby="english-body" aria-multiline="true" contenteditable="true" lang="en" id="draft-body" class="article-content"></div></div>
         </section>
       </div>
@@ -214,8 +248,10 @@ export async function review(container, id, signal, fromProgress = false) {
       </section>
       ${publishResultMarkup(current.result || displayedResult, current.approved)}
       <div class="actions"><p id="edit-status" class="feedback" role="status"></p>
+        ${scenarios('publish')}
         <button class="secondary" id="save-draft">편집 저장</button>
-        <button id="show-preview">미리보기</button></div>`);
+        <button class="secondary" id="show-preview">미리보기</button>
+        <button id="editor-publish">승인 및 게시</button></div>`);
 
     const title = container.querySelector('#draft-title');
     const body = container.querySelector('#draft-body');
@@ -312,6 +348,11 @@ export async function review(container, id, signal, fromProgress = false) {
           ${official ? '<button type="submit">확정</button>'
             : '<button type="submit" class="secondary" value="article">이 기사만 확정</button><button type="submit" value="save">저장하고 확정</button>'}</form>`;
       }).join('') : '<p class="muted">확인할 명칭이 없습니다.</p>';
+      const publishButton = container.querySelector('#editor-publish');
+      if (publishButton) {
+        publishButton.disabled = edit.items.length > 0;
+        publishButton.title = edit.items.length ? '명칭 확인을 모두 완료하면 게시할 수 있습니다.' : '';
+      }
 
       for (const form of confirmation.querySelectorAll('form')) {
         const idToResolve = form.dataset.confirmId;
@@ -405,6 +446,184 @@ export async function review(container, id, signal, fromProgress = false) {
     }
     container.querySelector('#show-preview').onclick = openPreview;
     if (snapRetry) snapRetry.onclick = openPreview;
+
+    // 편집 화면에서 바로 승인·게시한다 (미리보기를 거치지 않음). 같은 내용이 게시에 실패했으면 같은 승인본으로 재시도한다.
+    container.querySelector('#editor-publish').onclick = () => {
+      if (busy) return;
+      try {
+        save();
+      } catch (error) {
+        report(feedback, messageOf(error), true);
+        return;
+      }
+      cleanupEditor();
+      const savedTitle = cleanHtml(edit.title);
+      const savedBody = cleanHtml(edit.body);
+      if (!canApprove(savedTitle, savedBody, edit.items)) {
+        report(feedback, '제목과 본문을 작성하고 남은 명칭 확인을 완료해 주세요.', true);
+        return;
+      }
+      const latest = recordFor(id);
+      const same = latest.approved?.title === savedTitle.textContent.trim() && latest.approved?.body === savedBody.innerHTML;
+      const retry = same && ['failed', 'unknown'].includes(latest.result?.status) && latest.result.version === latest.approved.version;
+      if (same && !retry) {
+        report(feedback, '이미 승인한 내용과 같습니다. 내용을 고친 뒤 다시 게시해 주세요.', true);
+        return;
+      }
+      const question = retry ? `같은 승인본(v${latest.approved.version})으로 게시를 다시 시도할까요?`
+        : '편집한 내용을 승인하고 WordPress에 게시할까요?\n게시될 모습을 먼저 보려면 [취소]를 누른 뒤 [미리보기]를 눌러 주세요.';
+      if (!window.confirm(question)) return;
+      approveAndPublish(retry, {
+        feedback, scenario: container.querySelector('.sample-control select')?.value,
+        approvedVersion: latest.approved?.version, done: (notice) => editor(notice),
+      });
+    };
+
+    setupToolbar(container.querySelector('.editor-toolbar'), body, feedback);
+  }
+
+  // 본문 서식 도구. 사진·캡션(figure)의 구조는 저장할 때 검사하지만, 소제목·목록·링크는 처음부터 사진에 적용하지 않는다.
+  function setupToolbar(toolbar, body, feedback) {
+    const listeners = new AbortController();
+    signal.addEventListener('abort', () => listeners.abort(), { once: true });
+    const blockCommands = ['heading', 'insertUnorderedList', 'insertOrderedList', 'link'];
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+
+    const bodyRange = () => {
+      const selection = window.getSelection();
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      return range && body.contains(range.commonAncestorContainer) ? range : null;
+    };
+    const elementOf = (node) => (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+    const touchesPhoto = (range) => !!elementOf(range.commonAncestorContainer)?.closest('figure')
+      || [...body.querySelectorAll('figure')].some((figure) => range.intersectsNode(figure));
+    const inHeading = (range) => {
+      const heading = elementOf(range.startContainer)?.closest('h1, h2, h3, h4, h5, h6');
+      return !!heading && body.contains(heading);
+    };
+
+    function update() {
+      if (!toolbar.isConnected) {
+        listeners.abort();
+        return;
+      }
+      const range = bodyRange();
+      for (const button of toolbar.querySelectorAll('[aria-pressed]')) {
+        const command = button.dataset.command;
+        const on = !!range && (command === 'heading' ? inHeading(range) : document.queryCommandState(command));
+        button.setAttribute('aria-pressed', String(on));
+      }
+    }
+    document.addEventListener('selectionchange', update, { signal: listeners.signal });
+
+    // 버튼을 눌러도 본문의 선택 영역이 사라지지 않게 한다
+    toolbar.addEventListener('mousedown', (event) => {
+      if (event.target.closest('button')) event.preventDefault();
+    });
+    toolbar.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-command]');
+      if (!button || busy) return;
+      const command = button.dataset.command;
+      const range = bodyRange();
+      if (!range && !['undo', 'redo'].includes(command)) {
+        body.focus();
+        report(feedback, '서식을 적용할 본문 위치를 먼저 선택해 주세요.', true);
+        return;
+      }
+      if (range && blockCommands.includes(command) && touchesPhoto(range)) {
+        report(feedback, '사진과 캡션에는 소제목·목록·링크를 적용할 수 없습니다.', true);
+        return;
+      }
+      body.focus();
+      if (command === 'heading') {
+        document.execCommand('formatBlock', false, inHeading(range) ? 'p' : 'h2');
+      } else if (command === 'link') {
+        const answer = window.prompt('연결할 주소를 입력해 주세요. (http:// 또는 https://)', 'https://');
+        if (answer === null) return;
+        const url = httpUrl(answer.trim());
+        if (!url) {
+          report(feedback, '주소는 http:// 또는 https://로 시작해야 합니다.', true);
+          return;
+        }
+        if (range.collapsed) document.execCommand('insertHTML', false, `<a href="${e(url)}">${e(url)}</a>`);
+        else document.execCommand('createLink', false, url);
+      } else {
+        document.execCommand(command);
+      }
+      update();
+    });
+  }
+
+  // 승인본을 만들어(재시도면 저장된 승인본 그대로) WordPress에 게시한다. 편집 화면과 미리보기 화면이 함께 쓴다.
+  // 끝나면 done(notice)로 화면을 다시 그린다. 결과가 남지 않은 오류는 화면을 그대로 두고 오류만 보여 준다.
+  async function approveAndPublish(retry, { feedback, scenario, approvedVersion, done }) {
+    if (busy) return;
+    busy = true;
+    const controls = [...container.querySelectorAll('.actions button, .editor-toolbar button')];
+    const disabled = controls.map((button) => button.disabled);
+    const editable = [...container.querySelectorAll('[contenteditable=true]')];
+    controls.forEach((button) => { button.disabled = true; });
+    editable.forEach((field) => { field.contentEditable = 'false'; });
+    report(feedback, '게시 요청을 처리하는 중입니다.');
+    let received;
+    try {
+      await lockArticle(id, async () => {
+        if (signal.aborted) return;
+        await request('/health');
+        if (signal.aborted) return;
+        const latest = recordFor(id);
+        if (latest.approved?.version !== approvedVersion ||
+            (retry && latest.result?.status === 'success')) {
+          throw new Error('다른 창에서 게시 상태가 바뀌었습니다. 현재 결과를 확인해 주세요.');
+        }
+
+        let approved = latest.approved;
+        if (!retry) {
+          const approvedTitle = cleanHtml(edit.title);
+          if (!canApprove(approvedTitle, cleanHtml(edit.body), edit.items)) throw new Error('미해결 명칭 확인 항목을 모두 처리해 주세요.');
+          const server = await latestResult(path);
+          if (signal.aborted) return;
+          approved = {
+            article_id: id,
+            version: Math.max(latest.approved?.version || 0, server?.version || 0) + 1,
+            title: approvedTitle.textContent.trim(),
+            body: edit.body,
+            photos: draft.photos,
+          };
+        }
+
+        if (!approved) throw new Error('저장된 승인본이 없습니다.');
+        const pending = { version: approved.version, status: 'unknown',
+          error: '게시 결과가 아직 확인되지 않았습니다.' };
+        updateRecord(id, { approved, result: pending });
+        sendingArticles.add(id);
+        try {
+          received = await request(`${path}/publish`, { method: 'POST', data: approved, scenario });
+          if (received.version !== approved.version || received.article_id !== id) {
+            throw new Error('게시 응답에서 승인본을 확인할 수 없습니다.');
+          }
+        } catch (error) {
+          pending.error = messageOf(error);
+          updateRecord(id, { result: pending });
+          throw error;
+        } finally {
+          sendingArticles.delete(id);
+        }
+        updateRecord(id, { result: received });
+      });
+      if (!signal.aborted) done();
+    } catch (error) {
+      if (!signal.aborted) {
+        if (recordFor(id).result?.status === 'unknown' || received) done(messageOf(error));
+        else {
+          report(feedback, messageOf(error), true);
+          controls.forEach((button, index) => { button.disabled = disabled[index]; });
+          editable.forEach((field) => { field.contentEditable = 'true'; });
+        }
+      }
+    } finally {
+      busy = false;
+    }
   }
 
   function preview(notice = '') {
@@ -430,78 +649,15 @@ export async function review(container, id, signal, fromProgress = false) {
     const feedback = container.querySelector('#publish-feedback');
     container.querySelector('#preview-title').append(...title.childNodes);
     container.querySelector('#preview-body').append(...body.childNodes);
-    const visibleTitle = container.querySelector('#preview-title');
     const visibleBody = container.querySelector('#preview-body');
     linkPhotos(visibleBody);
 
     decorateResult();
 
-    async function send(retry) {
-      if (busy) return;
-      busy = true;
-      const buttons = [...container.querySelectorAll('.actions button')];
-      const disabled = buttons.map((button) => button.disabled);
-      buttons.forEach((button) => { button.disabled = true; });
-      report(feedback, '게시 요청을 처리하는 중입니다.');
-      const scenario = container.querySelector('.sample-control select')?.value;
-      let received;
-      try {
-        await lockArticle(id, async () => {
-          if (signal.aborted) return;
-          await request('/health');
-          if (signal.aborted) return;
-          const latest = recordFor(id);
-          if (latest.approved?.version !== current.approved?.version ||
-              (retry && latest.result?.status === 'success')) {
-            throw new Error('다른 창에서 게시 상태가 바뀌었습니다. 현재 결과를 확인해 주세요.');
-          }
-
-          let approved = latest.approved;
-          if (!retry) {
-            if (!canApprove(visibleTitle, visibleBody, edit.items)) throw new Error('미해결 명칭 확인 항목을 모두 처리해 주세요.');
-            const server = await latestResult(path);
-            if (signal.aborted) return;
-            approved = {
-              article_id: id,
-              version: Math.max(latest.approved?.version || 0, server?.version || 0) + 1,
-              title: visibleTitle.textContent.trim(),
-              body: edit.body,
-              photos: draft.photos,
-            };
-          }
-
-          if (!approved) throw new Error('저장된 승인본이 없습니다.');
-          const pending = { version: approved.version, status: 'unknown',
-            error: '게시 결과가 아직 확인되지 않았습니다.' };
-          updateRecord(id, { approved, result: pending });
-          sendingArticles.add(id);
-          try {
-            received = await request(`${path}/publish`, { method: 'POST', data: approved, scenario });
-            if (received.version !== approved.version || received.article_id !== id) {
-              throw new Error('게시 응답에서 승인본을 확인할 수 없습니다.');
-            }
-          } catch (error) {
-            pending.error = messageOf(error);
-            updateRecord(id, { result: pending });
-            throw error;
-          } finally {
-            sendingArticles.delete(id);
-          }
-          updateRecord(id, { result: received });
-        });
-        if (!signal.aborted) preview();
-      } catch (error) {
-        if (!signal.aborted) {
-          if (recordFor(id).result?.status === 'unknown' || received) preview(messageOf(error));
-          else {
-            report(feedback, messageOf(error), true);
-            buttons.forEach((button, index) => { button.disabled = disabled[index]; });
-          }
-        }
-      } finally {
-        busy = false;
-      }
-    }
+    const send = (retry) => approveAndPublish(retry, {
+      feedback, scenario: container.querySelector('.sample-control select')?.value,
+      approvedVersion: current.approved?.version, done: (message) => preview(message),
+    });
 
     container.querySelector('#back-to-editor').onclick = () => editor();
     container.querySelector('#approve-publish').onclick = () => send(false);

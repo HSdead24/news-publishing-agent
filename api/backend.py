@@ -52,6 +52,7 @@ def progress_item(row: dict, job: Job | None, draft_at: str | None, publish: dic
     """'현재 진행상황'의 한 줄. 번역을 시작한 적이 없으면 None.
 
     state: queued | running | translate_failed | interrupted | review | publishing | publish_failed | publish_unknown | published
+           (+ missing: attach_posts가 홈페이지에서 글이 사라진 게시 완료 기사를 바꾼다)
     publish: {"id", "status", "payload"} (가장 최근 게시 시도)
     """
     started = row.get("translate_started_at")
@@ -80,7 +81,27 @@ def progress_item(row: dict, job: Job | None, draft_at: str | None, publish: dic
             "started_at": started or draft_at or row.get("updated_at"),
             "state": state, "message": message, "confirm_count": confirm_count,
             "post_url": result.get("post_url") if state == "published" else None,
-            "publish_id": (publish or {}).get("id"), **publish_state(publishing, publish)}
+            "publish_id": (publish or {}).get("id"), "post": None, **publish_state(publishing, publish)}
+
+
+def attach_posts(items: list[dict], statuses: dict[str, dict]) -> list[dict]:
+    """게시 완료 기사에 WordPress 확인 결과(post)를 붙이고, 글이 사라졌으면 state를 missing으로 바꾼다.
+    웹앱 진행상황·플로팅 창이 이 판단을 그대로 써서 두 화면의 건수가 같아진다."""
+    for item in items:
+        post = statuses.get(item["article_id"]) if item["state"] == "published" else None
+        if post:
+            item["post"] = post
+            if post["state"] == "missing":
+                item["state"] = "missing"
+    return items
+
+
+def has_unseen(articles: list[dict], seen_at: str | None) -> bool:
+    """담당자가 신규 기사 화면을 본 뒤에 발견한 기사가 있는가 (본 적이 없으면 기사가 있기만 하면 True)."""
+    if not seen_at:
+        return bool(articles)
+    seen = datetime.fromisoformat(seen_at)
+    return any(datetime.fromisoformat(a["first_seen_at"]) > seen for a in articles if a.get("first_seen_at"))
 
 
 def check_acknowledgeable(publish: dict | None, publish_id: int) -> None:
@@ -104,9 +125,12 @@ def mark_official_names(draft: Draft, svc: Services) -> Draft:
 # ═════════════════════════════════════════════════════════════════════
 class LiveBackend:
     mode = "live"
+    POST_CHECK_SEC = 60  # 진행상황은 자주 불리므로 WordPress 확인 결과를 이 시간 동안 다시 쓴다
 
     def __init__(self, svc: Services):
         self.svc = svc
+        self._post_cache: dict[str, tuple[int, float, dict]] = {}  # 기사 → (게시 이력 id, 확인 시각, 결과)
+        self._post_cache_lock = threading.Lock()
         self._publishing: Counter[str] = Counter()  # 게시 요청을 처리 중인 기사 (서버 프로세스 하나 기준)
         self._publishing_lock = threading.Lock()
 
@@ -215,8 +239,27 @@ class LiveBackend:
         except ConfigError as e:
             log.warning("게시 상태를 확인하지 못했습니다: %s", e)
             found = {a: {"state": "unknown", "post_status": None} for a in targets}
-        return {a: {**found[a], "version": p["version"], "republishable": self._approved(a, p["version"]) is not None}
-                for a, p in targets.items()}
+        out = {a: {**found[a], "version": p["version"], "republishable": self._approved(a, p["version"]) is not None}
+               for a, p in targets.items()}
+        checked = time.monotonic()
+        with self._post_cache_lock:  # 진행상황이 같은 결과를 다시 쓴다
+            self._post_cache.update({a: (latest[a]["id"], checked, out[a]) for a in out})
+        return out
+
+    def _recent_post_status(self, publishes: dict[str, dict], article_ids: list[str]) -> dict[str, dict]:
+        """POST_CHECK_SEC 안에 같은 게시 기록으로 확인한 결과는 다시 쓰고, 나머지만 WordPress에 묻는다."""
+        now = time.monotonic()
+        with self._post_cache_lock:
+            cached = {a: self._post_cache.get(a) for a in article_ids}
+        fresh = {a: c[2] for a, c in cached.items()
+                 if c and c[0] == publishes[a]["id"] and now - c[1] < self.POST_CHECK_SEC}
+        stale = [a for a in article_ids if a not in fresh]
+        if stale:
+            try:
+                fresh.update(self.post_status(stale))
+            except Exception as e:  # noqa: BLE001  WordPress 확인이 실패해도 진행상황은 보여야 한다
+                log.warning("게시 상태를 확인하지 못했습니다: %s", e)
+        return fresh
 
     def last_publish(self, article_id: str, version: int | None) -> PublishResult:
         row = self.svc.store.last_publish(article_id, version) if version else self.svc.store.latest_publish(article_id)
@@ -225,7 +268,8 @@ class LiveBackend:
         return PublishResult.model_validate(row["payload"])
 
     # --- 진행상황 ----------------------------------------------
-    def progress(self) -> list[dict]:
+    def progress(self, check_posts: bool = True) -> list[dict]:
+        """check_posts: 게시 완료 기사가 홈페이지에 남아 있는지 WordPress에 확인해 missing으로 바꾼다."""
         st = self.svc.store
         rows = st.list_articles()
         drafts, publishes, counts = st.draft_times(), st.latest_publishes(), st.draft_confirm_counts()
@@ -239,6 +283,9 @@ class LiveBackend:
                             and row["acknowledged_publish_id"] == publish["id"]):
                 continue
             out.append(item)
+        published = [item["article_id"] for item in out if item["state"] == "published"]
+        if check_posts and published:
+            attach_posts(out, self._recent_post_status(publishes, published))
         return out
 
     def acknowledge(self, article_id: str, publish_id: int) -> dict:
@@ -258,6 +305,14 @@ class LiveBackend:
                             "last_checked_at": last.get("checked_at"), "last_error": last.get("error")}
         return {"enabled": self.svc.settings.watch_enabled, "interval_sec": self.svc.settings.watch_interval_sec,
                 "boards": out}
+
+    def watch_seen_at(self) -> str | None:
+        return self.svc.store.get_state("watch_seen_at")
+
+    def mark_watch_seen(self) -> str:
+        seen_at = datetime.now(KST).isoformat(timespec="seconds")
+        self.svc.store.set_state("watch_seen_at", seen_at)
+        return seen_at
 
     def watch_new(self, limit: int, today: bool = False) -> list[dict]:
         seen_on = datetime.now(KST).date() if today else None
@@ -279,7 +334,7 @@ class LiveBackend:
         return {"date": today,
                 "new_articles": st.count_articles("collected", source="watch", unrequested=True),
                 # 플로팅 창에서 열리는 '승인 대기' 목록과 같은 기준 (교정에 실패한 1차 번역 초안 포함)
-                "review_pending": sum(item["state"] == "review" for item in self.progress()),
+                "review_pending": sum(item["state"] == "review" for item in self.progress(check_posts=False)),
                 "needs_confirmation": len(with_items),           # 담당자 확인이 필요한 항목이 있는 기사 수
                 "confirm_items_total": sum(with_items),           # 그 기사들의 확인 항목 총 개수
                 "published_today": st.published_on(today),
@@ -325,6 +380,8 @@ class SampleBackend:
         self._publishes: dict[str, dict] = {}
         self._publish_ids: dict[str, int] = {}
         self._acknowledged: dict[str, int] = {}
+        self._watch_found_at = datetime.now(KST).isoformat(timespec="seconds")  # 샘플 신규 기사를 발견한 시각
+        self._watch_seen_at: str | None = None
         self._confirmed: dict[str, dict] = {
             "한국법학교수회": {"term_ko": "한국법학교수회", "en": "Korean Association of Law Professors", "article_id": "551968",
                           "note": None, "confirmed_at": "2026-12-02T10:00:00+09:00", "updated_at": "2026-12-02T10:00:00+09:00"}}
@@ -429,7 +486,7 @@ class SampleBackend:
                 continue
             out.append({**item, "started_at": job.created_at if job else item["started_at"]
                         or f"{a['published_date']}T09:00:00+09:00"})
-        return out
+        return attach_posts(out, self.post_status([i["article_id"] for i in out if i["state"] == "published"]))
 
     def acknowledge(self, article_id, publish_id):
         item = next((a for a in sample.article_list() if a["article_id"] == article_id), None)
@@ -452,10 +509,16 @@ class SampleBackend:
                   for b in CONFIG_BY_BOARD}
         return {"enabled": True, "interval_sec": 600, "boards": boards}
 
+    def watch_seen_at(self):
+        return self._watch_seen_at
+
+    def mark_watch_seen(self):
+        self._watch_seen_at = datetime.now(KST).isoformat(timespec="seconds")
+        return self._watch_seen_at
+
     def watch_new(self, limit, today=False):
-        now = datetime.now(KST).isoformat(timespec="seconds")
         return [{k: a[k] for k in ("article_id", "url", "board", "published_date", "title_ko")}
-                | {"first_seen_at": now, "status": "collected"} for a in sample.article_list()[:2]][:limit]
+                | {"first_seen_at": self._watch_found_at, "status": "collected"} for a in sample.article_list()[:2]][:limit]
 
     def watch_run(self):
         return {b.value: {"new": [], "error": None} for b in CONFIG_BY_BOARD}

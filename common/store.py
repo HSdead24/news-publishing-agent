@@ -61,6 +61,11 @@ CREATE TABLE IF NOT EXISTS approved_articles (
     created_at TEXT NOT NULL,
     PRIMARY KEY (article_id, version)
 );
+CREATE TABLE IF NOT EXISTS app_state (
+    key        TEXT PRIMARY KEY,       -- 서버를 다시 켜도 남아야 하는 작은 값 (예: watch_seen_at 신규 기사 화면을 본 시각)
+    value      TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS confirmed_terms (
     term_ko      TEXT PRIMARY KEY,     -- 담당자가 영문명을 확인한 명칭 (직제기구표와 별개)
     en           TEXT NOT NULL,
@@ -246,6 +251,18 @@ class Store:
         with self._conn() as c:
             row = c.execute("SELECT * FROM watch_state WHERE board=?", (board,)).fetchone()
             return dict(row) if row else None
+
+    # --- 작은 설정값 -------------------------------------------
+    def get_state(self, key: str) -> str | None:
+        with self._conn() as c:
+            row = c.execute("SELECT value FROM app_state WHERE key=?", (key,)).fetchone()
+            return row["value"] if row else None
+
+    def set_state(self, key: str, value: str) -> None:
+        with self._conn() as c:
+            c.execute("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?) "
+                      "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                      (key, value, now_kst()))
 
     # --- 게시 이력 --------------------------------------------
     def log_publish(self, article_id: str, version: int, status: str, payload: dict) -> None:

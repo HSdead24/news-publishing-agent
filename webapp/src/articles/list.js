@@ -5,6 +5,8 @@ import { boards, escapeHtml as e, koreanDate, report, messageOf } from '../ui.js
 
 const sampleDraftStatuses = new Map();
 let previousSearch;
+// '기사 검색' 버튼으로 받은 마지막 결과. 다른 화면에 갔다 와도 서강대 홈페이지를 다시 조회하지 않고 이 목록을 쓴다.
+let previousResult;
 
 const statuses = {
   collected: ['수집 완료', 'neutral'], detail_fetched: ['본문 수집 완료', 'neutral'],
@@ -72,7 +74,21 @@ function renderRows(items, selected, sending) {
 function searchDefaults() {
   if (previousSearch) return previousSearch;
   if (currentMode() === 'sample') return { from: '2026-12-01', to: '2026-12-02', boards: Object.keys(boards) };
-  return { from: koreanDate(new Date(Date.now() - 6 * 86_400_000)), to: koreanDate(), boards: Object.keys(boards) };
+  const today = koreanDate();
+  return { from: today, to: today, boards: Object.keys(boards) };
+}
+
+// 기사 한 건의 상세(GET /articles/{id})를 목록 항목과 같은 모양의 상태로 바꾼다 (api/backend.py의 translate_state와 같은 규칙)
+function listState(detail, previous) {
+  const job = detail.translate_job;
+  let translate = { translate_state: null, translate_error: null };
+  if (['queued', 'running'].includes(job?.status)) translate = { translate_state: job.status, translate_error: null };
+  else if (['collected', 'detail_fetched'].includes(detail.status)) {
+    if (job?.status === 'failed') translate = { translate_state: 'failed', translate_error: job.message };
+    // 서버를 다시 켜 작업 기록이 사라져도, 검색 때 받은 실패 안내는 그대로 보여 준다
+    else if (previous.translate_state === 'failed') translate = { translate_state: 'failed', translate_error: previous.translate_error };
+  }
+  return { status: detail.status, confirm_count: detail.confirm_count, publishing: detail.publishing, publish: detail.publish, ...translate };
 }
 
 function dateLength(from, to) {
@@ -279,6 +295,24 @@ export async function articleList(container, kind, signal, query) {
     show();
   };
 
+  // 기억해 둔 목록의 처리 상태만 내 서버에 물어 갱신한다. 서강대 홈페이지는 다시 조회하지 않는다.
+  async function refreshStates(list) {
+    const queue = [...list];
+    const worker = async () => {
+      while (queue.length && !signal.aborted) {
+        const article = queue.shift();
+        try {
+          const detail = await request(`/articles/${encodeURIComponent(article.article_id)}`);
+          Object.assign(article, listState(detail, article));
+        } catch {
+          // 확인하지 못한 기사는 기억해 둔 상태를 그대로 보여 준다.
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, queue.length) }, worker));
+    if (!signal.aborted && articles === list) show();
+  }
+
   async function load(path) {
     const buttons = [...(form?.querySelectorAll('button') ?? [])];
     buttons.forEach((button) => { button.disabled = true; });
@@ -293,6 +327,7 @@ export async function articleList(container, kind, signal, query) {
     report(status, '기사 목록을 불러오는 중입니다.');
     try {
       ({ articles } = await request(path));
+      if (search) previousResult = { path, articles };
       show();
     } catch (error) {
       if (!signal.aborted) report(status, messageOf(error), true);
@@ -335,7 +370,14 @@ export async function articleList(container, kind, signal, query) {
       previousSearch = { from, to, boards: selected };
       load(`/articles?${new URLSearchParams(data)}`);
     };
-    form.requestSubmit();
+    if (previousResult) {
+      // 다른 화면에서 돌아왔을 때: 마지막 검색 결과를 바로 보여 주고 처리 상태만 갱신한다
+      articles = previousResult.articles;
+      show();
+      refreshStates(articles);
+    } else {
+      form.requestSubmit();
+    }
   } else {
     // 플로팅 창의 건수와 같도록 같은 조건·상한(200)으로 가져온다 (electron/main.cjs의 ARTICLE_LIMIT)
     await Promise.all([load('/watch/new?today=true&limit=200'), request('/watch/status').then((watch) => {
@@ -347,6 +389,8 @@ export async function articleList(container, kind, signal, query) {
     }).catch(() => {
       if (!signal.aborted) container.querySelector('#watch-interval').textContent = '의 정기 감시 설정을 확인할 수 없습니다.';
     })]);
+    // 목록을 보여 줬으면 확인한 것으로 기록한다 → 플로팅 창의 신규 기사가 '없음'으로 바뀐다
+    if (articles && !signal.aborted) request('/watch/seen', { method: 'POST' }).catch(() => {});
   }
 }
 

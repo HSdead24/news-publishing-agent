@@ -75,7 +75,7 @@ async function translate(id, onProgress) {
 ### 상태
 | 요청 | 설명 |
 | --- | --- |
-| `GET /health` | 서버 상태, **모드**, 현재 용어표, 키가 입력돼 있는지(`keys`) |
+| `GET /health` | 서버 상태, **모드**, 현재 용어표, 키가 입력돼 있는지(`keys`: `translate`·`proofread`·`wordpress`), 단계별 서비스(`providers`)와 모델(`models`) |
 
 ### 기사
 | 요청 | 설명 |
@@ -128,7 +128,7 @@ async function translate(id, onProgress) {
 ### 현재 진행상황
 | 요청 | 설명 |
 | --- | --- |
-| `GET /progress` | 번역을 시작한 모든 기사(날짜 제한 없음). 응답 `{"count", "articles": [{article_id, url, board, published_date, title_ko, started_at, state, message, confirm_count, post_url, publish_id, publishing, publish}]}` |
+| `GET /progress` | 번역을 시작한 모든 기사(날짜 제한 없음). 응답 `{"count", "articles": [{article_id, url, board, published_date, title_ko, started_at, state, message, confirm_count, post_url, publish_id, post, publishing, publish}]}`. 게시 완료 기사는 WordPress에 남아 있는지 확인해 `post`(`/post-status`와 같은 형식, 확인하지 못했으면 `null`)를 붙이고, 사라졌으면 `state`를 `missing`으로 바꿈. 확인 결과는 같은 게시 기록에 한해 1분 동안 다시 씀. 웹앱 진행상황과 플로팅 창은 이 `state`로 단계별 건수를 셈 |
 | `POST /progress/{id}/acknowledge` | `{"publish_id": 12}` 게시 완료를 확인해 진행상황에서 숨김. 그사이 다시 게시됐거나 게시 완료가 아니면 422. 초안·게시 이력은 지우지 않음 |
 
 `state`: `queued` · `running` · `translate_failed` · `interrupted`(서버 재시작으로 번역 중단) · `review`(승인 대기) · `publishing` · `publish_failed` · `publish_unknown` · `published`. 다시 게시하면 확인 완료했던 기사도 다시 나타납니다.
@@ -137,7 +137,8 @@ async function translate(id, onProgress) {
 | 요청 | 설명 |
 | --- | --- |
 | `GET /stats/today` | `{"date", "new_articles", "review_pending", "needs_confirmation", "confirm_items_total", "published_today", "publish_failed"}` |
-| `GET /watch/new?limit=50` | 감시가 새로 발견했고 아직 번역 대상으로 선택되지 않은 기사 목록(`status: collected`). `today=true`를 추가하면 최초 발견 시각이 KST 오늘인 기사만 조회 |
+| `GET /watch/new?limit=50` | 감시가 새로 발견했고 아직 번역 대상으로 선택되지 않은 기사 목록(`status: collected`). `today=true`를 추가하면 최초 발견 시각이 KST 오늘인 기사만 조회. 응답 `{"count", "articles", "seen_at", "has_unseen"}`: `has_unseen`은 신규 기사 화면을 마지막으로 본 시각(`seen_at`) 뒤에 발견한 기사가 목록에 있는지(본 적이 없으면 목록이 비어 있지 않은지) |
+| `POST /watch/seen` | 신규 기사 화면을 봤다고 기록. 응답 `{"seen_at"}`. 웹앱이 신규 기사 화면을 열 때 보내며, 플로팅 창의 신규 기사 NEW 배지가 사라짐. 실제 모드는 서버를 다시 켜도 유지 |
 | `GET /watch/status` | 게시판별 감시 시작 시각·마지막 확인·마지막 오류 |
 | `POST /watch/run` | 지금 한 번 확인 |
 

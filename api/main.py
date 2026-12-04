@@ -23,7 +23,7 @@ from glossary.people_manager import MAX_PEOPLE_UPLOAD, PeopleManager
 from publisher.client import PublishError
 from translation.base import TranslateError
 
-from .backend import LiveBackend, NotFound, SampleBackend
+from .backend import LiveBackend, NotFound, SampleBackend, has_unseen
 from .errors import error_info
 from .services import Services
 
@@ -134,13 +134,9 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
                 "glossary": {"source_file": g["source_file"], "entries": g["entries"], "generated_at": g["generated_at"],
                              "error": g.get("error")},
                 "keys": {"translate": bool(s.translate_key), "proofread": bool(s.proofread_key),
-                         "anthropic": bool(s.anthropic_api_key or (s.translate_provider == "anthropic" and s.translate_key)),
-                         "openai": bool(s.openai_model and (s.openai_api_key or
-                                        (s.proofread_provider == "openai" and s.proofread_key))),
-                         "gemini": bool(s.gemini_api_key or (s.translate_provider == "gemini" and s.translate_key) or
-                                        (s.proofread_provider == "gemini" and s.proofread_key)),
                          "wordpress": bool(s.wp_user and s.wp_app_password)},
-                "providers": {"translate": s.translate_provider, "proofread": s.proofread_provider}}
+                "providers": {"translate": s.translate_provider, "proofread": s.proofread_provider},
+                "models": {"translate": s.translate_model_name, "proofread": s.proofread_model_name}}
 
     # --- 기사 --------------------------------------------------
     @app.get("/articles", tags=["기사"], summary="기간·게시판으로 기사 목록 조회")
@@ -219,7 +215,8 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     @app.get("/progress", tags=["진행상황"], summary="번역을 시작한 모든 기사의 현재 상태 (날짜 제한 없음)")
     def progress():
         """`state`: queued · running · translate_failed · interrupted(서버 재시작으로 중단) · review(승인 대기) ·
-        publish_failed · publish_unknown · published. 확인 완료한 게시 기사는 빠집니다."""
+        publish_failed · publish_unknown · published · missing(게시했지만 홈페이지에서 삭제·비공개됨). 확인 완료한 게시 기사는 빠집니다.
+        게시 완료 기사는 WordPress에 남아 있는지 확인해 `post`(`/post-status`와 같은 형식)를 붙입니다. 확인 결과는 1분 동안 다시 씁니다."""
         items = backend.progress()
         return {"count": len(items), "articles": items}
 
@@ -236,8 +233,15 @@ def create_app(services: Services | None = None, settings: Settings | None = Non
     @app.get("/watch/new", tags=["정기 감시"], summary="감시가 새로 발견했고 아직 번역 대상으로 선택되지 않은 기사")
     def watch_new(limit: int = Query(50, ge=1, le=200),
                   today: bool = Query(False, description="한국 시각 기준 오늘 발견한 기사만")):
+        """`has_unseen`: 담당자가 신규 기사 화면을 마지막으로 본 시각(`seen_at`, `POST /watch/seen`) 뒤에 발견한 기사가 있는지."""
         items = backend.watch_new(limit, today=today)
-        return {"count": len(items), "articles": items}
+        seen_at = backend.watch_seen_at()
+        return {"count": len(items), "articles": items, "seen_at": seen_at, "has_unseen": has_unseen(items, seen_at)}
+
+    @app.post("/watch/seen", tags=["정기 감시"], summary="신규 기사 화면을 봤다고 기록 (플로팅 창의 NEW 배지를 지움)")
+    def watch_seen():
+        """웹앱이 신규 기사 화면(오늘 새로 발견한 기사)을 열 때 보냅니다. 이후에 새 기사가 발견되면 다시 `has_unseen`이 true가 됩니다."""
+        return {"seen_at": backend.mark_watch_seen()}
 
     @app.post("/watch/run", tags=["정기 감시"], summary="지금 한 번 확인")
     def watch_run():
