@@ -151,6 +151,8 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
 .venv
 env/
@@ -224,6 +226,8 @@ __marimo__/
 
 /local-context/
 /AGENTS.md
+/소개자료.md
+/서강_기사_편집실_담당자_매뉴얼.md
 
 # macOS
 .DS_Store
@@ -238,9 +242,10 @@ __marimo__/
 # WordPress 시험 환경이 자동 생성하는 비밀번호 파일
 wordpress/.env.local
 
-# 용어표 갱신 이력·업로드 원본 (실행 중 생성)
+# 용어표 원본과 실행 중 생성되는 갱신 이력·업로드 자료
 /glossary/history/
 /glossary/sources/
+/glossary/*.xlsx
 
 # 데스크톱 앱 서버 빌드 설정은 저장소에 둔다 (위의 *.spec 무시 규칙의 예외)
 !desktop/server.spec

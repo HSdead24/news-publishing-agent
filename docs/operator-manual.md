@@ -83,6 +83,8 @@
 
 ## 3. 설치하기
 
+[공모전 제출 Release](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1)에서 운영체제에 맞는 ZIP을 내려받습니다.
+
 ### 필요한 것
 
 | 항목 | 내용 |
@@ -535,9 +537,8 @@ WordPress에서 글이 지워지거나 비공개가 되면 **현재 진행상황
 | 내용 | 위치 |
 | --- | --- |
 | 프로그램 소스 | GitHub 저장소 `news-publishing-agent` |
-| 설치 파일 만드는 방법 | 저장소의 `electron/README.md` |
-| 개발용 실행·문제 해결 | 저장소의 `docs/run.md`, `docs/troubleshooting.md` |
-| 서버 연동 방식 | 저장소의 `docs/api.md` |
+| 개발자용 실행·테스트·빌드 안내 | 저장소의 [개발 문서](development.md) |
+| 서버 연동 방식 | 샘플 서버를 실행한 뒤 `http://127.0.0.1:8000/docs`에서 API 명세를 확인합니다. |
 
 ---
 

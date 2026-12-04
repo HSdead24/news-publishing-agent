@@ -53,7 +53,7 @@ function Stop-Tree($proc) {
 
 # ── 준비 확인 ─────────────────────────────────────────
 $py = '.venv\Scripts\python.exe'
-if (-not (Test-Path $py)) { Fail "가상환경(.venv)이 없습니다. docs/run.md의 '처음 한 번 준비'를 먼저 진행하세요." }
+if (-not (Test-Path $py)) { Fail "가상환경(.venv)이 없습니다. README.md의 '소스에서 샘플 실행'을 참고하세요." }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Fail 'Node.js를 찾을 수 없습니다. Node.js 22.12 이상을 설치하세요.' }
 if (-not (Test-Path .env)) { Note '.env가 없습니다. 샘플 모드가 아니면 copy .env.example .env 후 값을 채우세요.' }
 

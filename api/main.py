@@ -1,7 +1,7 @@
 """담당자 웹앱(LSJ)이 부르는 HTTP 인터페이스.
 
 실행:  python -m api            (또는 uvicorn api.main:create_app --factory --port 8000)
-설명서: 서버를 켠 뒤 http://localhost:8000/docs  (요청 목록과 시험 호출) · docs/api.md
+설명서: 서버를 켠 뒤 http://localhost:8000/docs (요청 목록과 시험 호출)
 """
 import threading
 from contextlib import asynccontextmanager

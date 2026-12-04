@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 ENV_FILE=.env.local
 ACTION="${1:-up}"
 
-command -v docker >/dev/null 2>&1 || { echo "Docker를 찾을 수 없습니다. Docker를 설치하고 실행하세요. (Docker 없이 쓰려면 wordpress/README.md의 '다른 WordPress에 연결하기')" >&2; exit 1; }
+command -v docker >/dev/null 2>&1 || { echo "Docker를 찾을 수 없습니다. Docker를 설치하고 실행하세요. 기존 시험 사이트를 쓰려면 .env에 WordPress 주소와 게시 계정을 설정하세요." >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo "Docker가 실행 중이 아닙니다. Docker를 먼저 시작하세요." >&2; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "'docker compose' 명령이 없습니다. Docker Compose v2가 필요합니다." >&2; exit 1; }
 

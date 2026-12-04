@@ -76,7 +76,7 @@ function Get-DockerMode {
 Docker를 찾을 수 없습니다. 아래 중 하나를 준비하세요.
   1) Docker Desktop 설치 후 실행            (https://www.docker.com/products/docker-desktop/)
   2) WSL(Ubuntu 등) 안에 Docker 설치         (wsl docker info 가 동작해야 함)
-  3) Docker 없이 쓰려면 다른 WordPress의 주소·계정을 .env에 직접 입력 (wordpress/README.md의 '다른 WordPress에 연결하기')
+  3) 기존 시험 사이트를 쓰려면 .env에 WordPress 주소와 게시 계정 설정
 이미 설치했는데 안 잡히면 `$env:WP_DOCKER = 'native' 또는 'wsl'로 직접 지정하세요.
 "@
 }
