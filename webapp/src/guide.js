@@ -1,4 +1,17 @@
+// 데스크톱 앱 안에서 열면 설정·시험용 WordPress 안내와 앱 기준의 문제 해결 방법을 함께 보여 준다.
+const APP_SETTINGS = `
+      <section class="panel guide-section" aria-labelledby="guide-settings">
+        <h2 id="guide-settings">설정과 게시할 곳</h2>
+        <ul>
+          <li>API 키, 번역·교정 서비스, 게시할 WordPress는 메뉴의 <strong>설정…</strong>에서 바꿉니다(Windows: 파일 → 설정…, Mac: 서강 기사 편집실 → 설정…). 바꾼 뒤 <strong>저장하고 다시 시작</strong>을 누릅니다.</li>
+          <li>평가판에는 팀이 평가 전용으로 발급한 API 키가 들어 있을 수 있습니다. 설정 창 위쪽에 평가용 키 안내가 보이면 키를 입력하지 않아도 번역할 수 있습니다. 사용 한도를 넘었거나 사용 기간이 끝났을 때, 실제 업무에 쓸 때는 설정의 API 키 칸에 본인 키를 입력해 교체합니다.</li>
+          <li>게시할 곳은 기본으로 <strong>앱 안의 시험용 WordPress</strong>입니다. 앱이 이 PC 안에서 함께 켜고 게시 계정까지 연결하므로 따로 입력할 것이 없습니다. 이 PC에서만 볼 수 있고 실제 홈페이지에는 올라가지 않습니다. 메뉴의 <strong>도움말 → 시험용 WordPress 열기</strong>로 사이트를 엽니다.</li>
+          <li>운영 중인 다른 WordPress에 올릴 때만 설정에서 <strong>다른 WordPress 사이트</strong>를 골라 주소·게시용 계정·애플리케이션 비밀번호를 입력하고 <strong>연결 확인</strong>을 누릅니다.</li>
+        </ul>
+      </section>`;
+
 export function showGuide(container) {
+  const inApp = !!globalThis.editorialDesktop;
   container.innerHTML = `
     <article class="user-guide" aria-labelledby="guide-title">
       <header class="page-heading">
@@ -59,11 +72,13 @@ export function showGuide(container) {
         </dl>
       </section>
 
+      ${inApp ? APP_SETTINGS : ''}
+
       <section class="panel guide-section" aria-labelledby="guide-operation">
         <h2 id="guide-operation">서비스 운영 방식</h2>
         <ul>
           <li>정기 감시는 기본 10분마다 서강대 게시판을 확인합니다. 날짜와 오늘 집계는 한국 시각 기준입니다.</li>
-          <li>WordPress 게시 요청은 담당자가 <strong>승인 및 게시</strong>를 눌렀을 때 전송합니다. 편집 내용은 사용한 브라우저에 저장됩니다. 승인본은 게시를 요청할 때 서버에도 저장되어 다른 PC에서도 다시 게시할 수 있습니다.</li>
+          <li>WordPress 게시 요청은 담당자가 <strong>승인 및 게시</strong>를 눌렀을 때 전송합니다. 편집 내용은 ${inApp ? '이 앱(이 PC)에' : '사용한 브라우저에'} 저장됩니다. 승인본은 게시를 요청할 때 서버에도 저장되어 다른 PC에서도 다시 게시할 수 있습니다.</li>
           <li>게시를 요청한 뒤에는 다른 화면으로 가도 게시가 계속되며 <strong>게시 중</strong>으로 표시됩니다.</li>
           <li>기사 검색, 현재 진행상황, 기사 화면을 열면 게시한 글이 홈페이지에 남아 있는지 확인합니다.</li>
           <li>업데이트한 용어표는 이후 번역에 적용됩니다. 이미 작성된 초안은 검토 화면에서 확인하고 필요한 부분을 수정합니다.</li>
@@ -74,17 +89,17 @@ export function showGuide(container) {
         <h2 id="guide-recovery">문제가 생겼을 때</h2>
         <dl class="guide-details">
           <dt>번역이 실패했어요</dt>
-          <dd>화면에 표시된 원인을 확인하고 문제가 해결되면 <strong>번역 시작</strong>을 다시 누릅니다. 현재 진행상황에서는 <strong>다시 시도</strong>를 누릅니다. <strong>번역 중단</strong>은 번역 도중 서버가 꺼진 경우이며 같은 방법으로 다시 시작합니다.</dd>
+          <dd>화면에 표시된 원인을 확인하고 문제가 해결되면 <strong>번역 시작</strong>을 다시 누릅니다. 현재 진행상황에서는 <strong>다시 시도</strong>를 누릅니다. <strong>번역 중단</strong>은 번역 도중 서버가 꺼진 경우이며 같은 방법으로 다시 시작합니다. API 키 오류나 사용 한도 초과가 표시되면 ${inApp ? '메뉴의 <strong>설정…</strong>에서 본인 API 키로 교체한 뒤 다시 시도합니다.' : '운영 담당자에게 키와 요금·한도 확인을 요청합니다.'}</dd>
           <dt>교정이 실패했다는 안내가 보여요</dt>
           <dd>화면에는 1차 번역이 표시됩니다. <strong>교정 다시</strong>를 눌러 교정 결과를 받은 뒤 내용을 검토합니다.</dd>
           <dt>게시 실패 또는 게시 결과 확인 필요가 표시돼요</dt>
-          <dd>표시된 실패 단계와 원인을 확인하고 <strong>게시 재시도</strong>를 누릅니다. 결과를 확인할 수 없었던 경우 서버가 기존 WordPress 글을 확인합니다. 재시도는 저장된 같은 승인본을 사용합니다. 승인했던 브라우저가 아니면 <strong>다시 게시</strong>가 표시됩니다. 제목이나 본문을 수정하려면 편집 화면으로 돌아가 미리보기에서 다시 승인합니다.</dd>
+          <dd>표시된 실패 단계와 원인을 확인하고 <strong>게시 재시도</strong>를 누릅니다. 결과를 확인할 수 없었던 경우 서버가 기존 WordPress 글을 확인합니다. 재시도는 저장된 같은 승인본을 사용합니다. 승인했던 브라우저가 아니면 <strong>다시 게시</strong>가 표시됩니다. 제목이나 본문을 수정하려면 편집 화면으로 돌아가 미리보기에서 다시 승인합니다.${inApp ? ' “WordPress에 연결하지 못했습니다(http://127.0.0.1…)”가 보이면 앱 안의 시험용 WordPress가 꺼진 것입니다. 앱을 종료했다가 다시 실행한 뒤 <strong>게시 재시도</strong>를 누릅니다. 이미 올린 글은 남아 있고 글이 두 개 생기지 않습니다.' : ''}</dd>
           <dt>홈페이지에 없음이 표시돼요</dt>
           <dd>게시한 글이 WordPress에서 삭제되었거나 휴지통·비공개·임시글 상태입니다. 일부러 내린 글이 아니라면 <strong>다시 게시</strong>를 누릅니다. 승인했던 내용 그대로 올리며 번역은 다시 하지 않습니다. 휴지통·비공개·임시글은 새 글을 만들지 않고 같은 글을 다시 공개합니다. 이 기능이 생기기 전에 게시한 기사는 승인했던 브라우저에서만 다시 게시할 수 있습니다.</dd>
           <dt>홈페이지 확인 불가가 표시돼요</dt>
-          <dd>WordPress에 연결하지 못해 글이 남아 있는지 알 수 없는 상태입니다. 삭제된 것은 아닙니다. WordPress가 실행 중인지 운영 담당자에게 확인한 뒤 화면을 새로고침합니다.</dd>
+          <dd>WordPress에 연결하지 못해 글이 남아 있는지 알 수 없는 상태입니다. 삭제된 것은 아닙니다. ${inApp ? '앱 안의 시험용 WordPress를 쓰면 앱을 종료했다가 다시 실행합니다. 다른 WordPress 사이트를 쓰면 사이트가 열리는지 운영 담당자에게 확인한 뒤 화면을 새로고침합니다.' : 'WordPress가 실행 중인지 운영 담당자에게 확인한 뒤 화면을 새로고침합니다.'}</dd>
           <dt>서버에 연결할 수 없어요</dt>
-          <dd>서버가 실행 중인지 운영 담당자에게 확인한 뒤 <strong>다시 연결</strong>을 누르거나 브라우저를 새로고침합니다.</dd>
+          <dd>${inApp ? '앱을 종료했다가 다시 실행합니다. 계속되면 메뉴의 <strong>도움말 → 로그 폴더 열기</strong>에서 로그를 운영 담당자에게 보냅니다.' : '서버가 실행 중인지 운영 담당자에게 확인한 뒤 <strong>다시 연결</strong>을 누르거나 브라우저를 새로고침합니다.'}</dd>
         </dl>
       </section>
     </article>`;

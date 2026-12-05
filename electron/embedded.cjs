@@ -91,6 +91,42 @@ function serveWebapp() {
   });
 }
 
+// --- 평가 전용 API 키 -------------------------------------------------------------
+// 평가판 빌드(Windows, 버전 태그)에는 팀이 평가용으로 발급한 키가 resources/evaluation.json으로 들어 있다(package-app.mjs).
+// 담당자가 본인 키를 넣지 않은 단계는, 고른 서비스의 평가용 키가 있으면 그것을 쓴다. 평가용 키는 설정 파일에 복사하지 않는다.
+// 개발 중 시험: EDITORIAL_EVAL_FILE에 같은 형식의 파일 경로를 넣는다.
+const EVALUATION_LABELS = { openai: 'OpenAI', anthropic: 'Claude', gemini: 'Gemini' }; // 서버 오류 문구의 서비스 이름
+
+function evaluationKeys() {
+  const file = app.isPackaged ? path.join(process.resourcesPath, 'evaluation.json') : process.env.EDITORIAL_EVAL_FILE;
+  if (!file || !fs.existsSync(file)) return null;
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const keys = {};
+    for (const provider of PROVIDERS) {
+      const encoded = data.keys?.[provider];
+      if (encoded) keys[provider] = Buffer.from(String(encoded), 'base64').toString('utf8').trim();
+    }
+    return Object.keys(keys).length ? { keys, expires: String(data.expires || '') } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 단계별로 실제로 쓸 키와, 평가용 키를 쓰는 단계 */
+function effectiveKeys(values) {
+  const evaluation = evaluationKeys();
+  const keys = {};
+  const usingEvaluation = [];
+  for (const role of ['translate', 'proofread']) {
+    const own = values?.[`${role}_api_key`] || '';
+    const fallback = evaluation?.keys[values?.[`${role}_provider`]] || '';
+    keys[role] = own || fallback;
+    if (!own && fallback) usingEvaluation.push(role);
+  }
+  return { keys, usingEvaluation, evaluation };
+}
+
 // --- 설정 ------------------------------------------------------------------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 
@@ -129,7 +165,12 @@ function publicSettings() {
   const shown = { ...DEFAULTS, ...(values || {}) };
   const saved = Object.fromEntries(SECRET_FIELDS.map((field) => [field, !!shown[field]]));
   for (const field of SECRET_FIELDS) shown[field] = '';
-  return { firstRun: !values, values: shown, saved, folder: folders().root };
+  const { evaluation } = effectiveKeys({ ...DEFAULTS, ...(values || {}) });
+  return {
+    firstRun: !values, values: shown, saved, folder: folders().root,
+    // 평가용 키가 들어 있으면 어느 서비스 키인지와 사용 기간만 알린다 (키 값은 보내지 않는다)
+    evaluation: evaluation ? { providers: Object.keys(evaluation.keys), expires: evaluation.expires } : null,
+  };
 }
 
 function clean(input) {
@@ -219,6 +260,11 @@ function serverEnv(values, site) {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   for (const [field, name] of Object.entries(ENV_NAMES)) env[name] = values[field] ?? '';
+  const { keys, usingEvaluation } = effectiveKeys(values);
+  env.TRANSLATE_API_KEY = keys.translate;
+  env.PROOFREAD_API_KEY = keys.proofread;
+  // 평가용 키로 부르는 서비스 이름 → 한도 초과·키 오류 때 '본인 키로 교체' 안내 (translation/base.py)
+  env.EDITORIAL_EVAL_KEYS = [...new Set(usingEvaluation.map((role) => EVALUATION_LABELS[values[`${role}_provider`]]))].join(',');
   if (site) Object.assign(env, { WP_BASE_URL: site.url, WP_USER: site.user, WP_APP_PASSWORD: site.password });
   return Object.assign(env, {
     API_HOST: '127.0.0.1', API_PORT: String(port), API_CORS_ORIGINS: WEB_ORIGIN, WATCH_ENABLED: 'true',
