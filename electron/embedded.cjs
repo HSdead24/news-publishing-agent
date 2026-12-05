@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createServer } = require('node:net');
 const { pathToFileURL } = require('node:url');
+const wordpress = require('./wordpress.cjs');
 
 const WEB_SCHEME = 'editorial';
 const WEB_ORIGIN = `${WEB_SCHEME}://app`; // 포트가 바뀌어도 웹앱의 브라우저 저장 내용이 유지되도록 고정 주소에서 띄운다
@@ -29,8 +30,10 @@ const ENV_NAMES = {
 };
 const SECRET_FIELDS = ['translate_api_key', 'proofread_api_key', 'wp_app_password'];
 const PROVIDERS = ['openai', 'anthropic', 'gemini'];
+// 게시할 WordPress: builtin = 앱 안의 시험용 WordPress(평가·시연용, 입력할 것 없음), external = 주소·계정을 입력한 다른 사이트
+const WP_TARGETS = ['builtin', 'external'];
 // 서비스를 비웠을 때의 기본 조합 (common/config.py의 Settings와 같게 유지)
-const DEFAULTS = { mode: 'live', translate_provider: 'openai', proofread_provider: 'anthropic', wp_base_url: 'http://localhost:8080' };
+const DEFAULTS = { mode: 'live', translate_provider: 'openai', proofread_provider: 'anthropic', wp_target: 'builtin', wp_base_url: '' };
 
 let child;
 let port;
@@ -54,7 +57,10 @@ function prepare() {
 
 const folders = () => {
   const root = app.getPath('userData');
-  return { root, data: path.join(root, 'data'), logs: path.join(root, 'logs'), glossary: path.join(root, 'glossary') };
+  return {
+    root, data: path.join(root, 'data'), logs: path.join(root, 'logs'), glossary: path.join(root, 'glossary'),
+    wordpress: path.join(root, 'wordpress'),
+  };
 };
 
 function webappDir() {
@@ -112,6 +118,8 @@ function loadSettings() {
   if (!stored) return null;
   const values = { ...DEFAULTS, ...stored.values };
   for (const field of SECRET_FIELDS) values[field] = decrypt(stored.secrets?.[field]);
+  // 게시 대상을 고르기 전에 저장한 설정: WordPress 계정을 입력해 두었으면 그 사이트를 계속 쓴다
+  if (!stored.values?.wp_target) values.wp_target = stored.values?.wp_user || stored.secrets?.wp_app_password ? 'external' : 'builtin';
   return values;
 }
 
@@ -127,7 +135,9 @@ function publicSettings() {
 function clean(input) {
   const value = (field) => String(input?.[field] ?? '').trim();
   const out = Object.fromEntries(Object.keys(ENV_NAMES).map((field) => [field, value(field)]));
+  out.wp_target = value('wp_target') || DEFAULTS.wp_target;
   if (!['live', 'sample'].includes(out.mode)) throw new Error('실행 모드를 골라 주세요.');
+  if (!WP_TARGETS.includes(out.wp_target)) throw new Error('게시할 WordPress를 골라 주세요.');
   for (const field of ['translate_provider', 'proofread_provider']) {
     if (!PROVIDERS.includes(out[field])) throw new Error('번역·검증 서비스를 목록에서 골라 주세요.');
   }
@@ -168,6 +178,9 @@ function saveSettings(input) {
 /** 게시용 계정으로 WordPress에 로그인해 필요한 권한이 있는지 확인한다 (publisher/client.py의 check와 같은 기준). */
 async function checkWordPress(input) {
   const values = withSavedSecrets(input);
+  if (values.wp_target === 'builtin') {
+    return { ok: true, message: '시험용 WordPress는 저장하고 시작하면 앱이 자동으로 켜고 연결합니다.' };
+  }
   if (!values.wp_base_url || !values.wp_user || !values.wp_app_password) {
     return { ok: false, message: 'WordPress 주소, 계정, 애플리케이션 비밀번호를 모두 입력해 주세요.' };
   }
@@ -201,11 +214,12 @@ function freePort() {
   });
 }
 
-function serverEnv(values) {
+function serverEnv(values, site) {
   const { data, logs, glossary } = folders();
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   for (const [field, name] of Object.entries(ENV_NAMES)) env[name] = values[field] ?? '';
+  if (site) Object.assign(env, { WP_BASE_URL: site.url, WP_USER: site.user, WP_APP_PASSWORD: site.password });
   return Object.assign(env, {
     API_HOST: '127.0.0.1', API_PORT: String(port), API_CORS_ORIGINS: WEB_ORIGIN, WATCH_ENABLED: 'true',
     DATA_DIR: data, LOG_DIR: logs, GLOSSARY_DIR: glossary, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
@@ -240,7 +254,11 @@ async function waitForHealth(process_) {
   throw new Error('서버가 제시간에 시작되지 않았습니다. 앱을 다시 실행해 주세요.');
 }
 
-async function startServer(values, retried = false) {
+/**
+ * @param {object} values 저장된 설정
+ * @param {{ url: string, user: string, password: string } | null} site 앱 안의 시험용 WordPress (쓰지 않으면 null)
+ */
+async function startServer(values, site = null, retried = false) {
   await stopServer();
   port ||= await freePort();
   const { logs } = folders();
@@ -248,7 +266,7 @@ async function startServer(values, retried = false) {
   const consoleLog = fs.createWriteStream(path.join(logs, 'server-console.log'), { flags: 'w' });
   const { command, args, cwd } = serverCommand();
   outputTail = [];
-  const process_ = spawn(command, args, { cwd, env: serverEnv(values), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const process_ = spawn(command, args, { cwd, env: serverEnv(values, site), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   child = process_;
   const failed = new Promise((_, reject) => process_.once('error', (error) => reject(new Error(`서버를 실행할 수 없습니다: ${error.message}`))));
   for (const stream of [process_.stdout, process_.stderr]) {
@@ -265,7 +283,7 @@ async function startServer(values, retried = false) {
     await stopServer();
     if (error.message === 'PORT_IN_USE' && !retried) {
       port = await freePort(); // 다른 프로그램이 같은 포트를 쓰기 시작했다 → 새 포트로 한 번 더
-      return startServer(values, true);
+      return startServer(values, site, true);
     }
     throw error;
   }
@@ -287,8 +305,22 @@ function stopServer() {
 
 const apiUrl = () => (child && port ? `http://127.0.0.1:${port}/` : '');
 
+// --- 앱 안의 시험용 WordPress -------------------------------------------------
+/** 실제 모드에서 '앱 안의 시험용 WordPress'를 고르면 켠다. 샘플 모드는 게시하지 않으므로 켜지 않는다. */
+const usesBuiltinWordPress = (values) => values?.mode === 'live' && values?.wp_target === 'builtin';
+
+function startWordPress() {
+  const { wordpress: root, logs } = folders();
+  const files = wordpress.locate({
+    bundle: app.isPackaged ? path.join(process.resourcesPath, 'wordpress') : undefined,
+    electronDir: __dirname,
+  });
+  return wordpress.start({ root, logs, files, execPath: process.execPath });
+}
+
 module.exports = {
   WEB_ORIGIN, isEmbedded, prepare, serveWebapp, folders,
   loadSettings, publicSettings, saveSettings, checkWordPress,
   startServer, stopServer, apiUrl,
+  usesBuiltinWordPress, startWordPress, stopWordPress: wordpress.stop, wordpressUrl: wordpress.siteUrl,
 };
