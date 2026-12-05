@@ -20,6 +20,14 @@ def in_desktop_app() -> bool:
     return os.getenv("EDITORIAL_DESKTOP") == "1"
 
 
+def evaluation_key_in_use(label: str) -> bool:
+    """데스크톱 앱이 앱에 들어 있는 평가 전용 API 키로 이 서비스(오류 문구의 서비스 이름: OpenAI, Claude…)를 부르는지.
+    앱은 담당자가 키를 넣지 않아 평가용 키를 쓰는 서비스 이름을 EDITORIAL_EVAL_KEYS에 쉼표로 넘긴다."""
+    if not in_desktop_app():
+        return False
+    return label in {name.strip() for name in os.getenv("EDITORIAL_EVAL_KEYS", "").split(",") if name.strip()}
+
+
 def where(env_text: str, app_text: str) -> str:
     """안내 문구 중 설정 위치 부분: 개발 실행은 .env 기준, 데스크톱 앱은 설정 화면 기준."""
     return app_text if in_desktop_app() else env_text

@@ -85,6 +85,27 @@ def test_models_roundtrip():
     ApprovedArticle(article_id="1", version=1, title="T", body="B")
 
 
+def test_evaluation_key_errors_tell_the_operator_to_replace_the_key(monkeypatch):
+    from translation.base import EVALUATION_HINT, wrap_api_error
+
+    class RateLimitError(Exception):
+        pass
+
+    class AuthenticationError(Exception):
+        pass
+
+    monkeypatch.setenv("EDITORIAL_DESKTOP", "1")
+    monkeypatch.setenv("EDITORIAL_EVAL_KEYS", "OpenAI,Claude")
+    for error in (RateLimitError("429"), AuthenticationError("401")):
+        assert EVALUATION_HINT in str(wrap_api_error(error, "OpenAI"))
+    # 본인 키(평가용이 아닌 서비스)는 평가용 안내 대신 설정에서 교체하라는 안내만
+    own = str(wrap_api_error(RateLimitError("429"), "Gemini"))
+    assert EVALUATION_HINT not in own and "설정에서 교체" in own
+    # 개발 실행(.env)에서는 평가용 안내가 붙지 않는다
+    monkeypatch.delenv("EDITORIAL_DESKTOP")
+    assert EVALUATION_HINT not in str(wrap_api_error(RateLimitError("429"), "OpenAI"))
+
+
 def test_missing_setting_messages_point_to_the_settings_screen_in_the_desktop_app(monkeypatch):
     from dataclasses import replace
 

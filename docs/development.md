@@ -58,6 +58,7 @@
 2. `npm --prefix electron run package-app`으로 웹앱·PyInstaller 서버·시험용 WordPress(Playground와 PHP 8.3, WordPress 본체)·Electron 앱을 묶습니다. WordPress 본체는 처음 한 번 wordpress.org에서 받아 공개 확인값으로 검사한 뒤 `electron/dist/wordpress-core`에 보관합니다. Windows x64는 Windows에서, Apple Silicon Mac은 Apple Silicon에서 빌드합니다. 결과는 `electron/dist/app/sogang-editorial-<platform>-<arch>.zip`입니다.
 3. Windows 자동 빌드는 [desktop-windows 워크플로](../.github/workflows/desktop-windows.yml)의 수동 실행을 사용할 수 있습니다. 내장 서버(샘플 모드)와 시험용 WordPress가 Windows에서 켜지는지 점검하며, `v*` 태그의 빌드 결과를 그 태그의 Release에 첨부합니다.
    - 시험용 WordPress가 들어가 ZIP 크기가 늘었습니다(Mac 기준 145MB → 241MB, 설치 후 293MB → 616MB). WordPress Playground(GPL-2.0-or-later)와 WordPress 본체(GPL-2.0-or-later)의 고지는 앱의 `resources/wordpress/NOTICE.txt`에 넣습니다.
-4. 다음 배포 때는 검증한 커밋을 새 버전 태그로 지정하고, 해당 태그에서 만든 ZIP을 Release에 연결합니다. Windows에서는 ZIP 전체를 풀어 **Sogang Editorial.exe**가 뜨는지 확인한 뒤 샘플 모드 및 진행상황·플로팅 창 이동을 점검합니다.
+4. **평가용 API 키(Windows 평가판):** `package-app`은 환경변수 `EDITORIAL_EVAL_OPENAI_KEY`, `EDITORIAL_EVAL_ANTHROPIC_KEY`(선택 `EDITORIAL_EVAL_EXPIRES`)가 있으면 앱의 `resources/evaluation.json`에 넣습니다. Windows 워크플로는 **버전 태그 빌드에만** 저장소 Secrets의 같은 이름 값을 넘깁니다(수동 실행·브랜치 빌드에는 넣지 않음). 앱은 담당자가 본인 키를 넣지 않은 단계에만 평가용 키를 쓰고, 그때 서버에 `EDITORIAL_EVAL_KEYS`(서비스 이름)를 넘겨 한도 초과·키 오류 문구에 '본인 키로 교체' 안내를 붙입니다. 파일의 base64는 숨김일 뿐 암호화가 아니므로, ZIP을 가진 사람은 키를 꺼낼 수 있습니다. 평가용으로 한도·기간을 건 키만 넣고, 평가가 끝나면 폐기합니다. Mac 빌드는 이 환경변수 없이 만듭니다.
+5. 다음 배포 때는 검증한 커밋을 새 버전 태그로 지정하고, 해당 태그에서 만든 ZIP을 Release에 연결합니다. Windows에서는 ZIP 전체를 풀어 **Sogang Editorial.exe**가 뜨는지 확인한 뒤 샘플 모드 및 진행상황·플로팅 창 이동을 점검합니다.
 
 현행 사용자 흐름은 [담당자 운영 매뉴얼](operator-manual.md)에 정리했습니다.

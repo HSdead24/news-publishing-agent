@@ -47,7 +47,22 @@ jobs:
       - name: 앱 만들기
         env:
           PYTHON: python
+          # 평가판: 버전 태그 빌드에만 평가 전용 API 키를 넣는다(저장소 Settings → Secrets and variables → Actions).
+          # 수동 실행·브랜치 빌드의 결과물에는 키가 들어가지 않는다. 키 값은 로그에 나오지 않는다.
+          EDITORIAL_EVAL_OPENAI_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.EDITORIAL_EVAL_OPENAI_KEY || '' }}
+          EDITORIAL_EVAL_ANTHROPIC_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.EDITORIAL_EVAL_ANTHROPIC_KEY || '' }}
+          EDITORIAL_EVAL_EXPIRES: '2027-01-03'
         run: npm --prefix electron run package-app
+
+      - name: 평가용 API 키 포함 여부 (버전 태그일 때)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          if (Test-Path "electron/dist/app/Sogang Editorial-win32-x64/resources/evaluation.json") {
+            Write-Host "평가용 API 키가 들어 있습니다."
+          } else {
+            Write-Host "::warning::평가용 API 키가 들어 있지 않습니다. 저장소 Secrets에 EDITORIAL_EVAL_OPENAI_KEY, EDITORIAL_EVAL_ANTHROPIC_KEY를 등록했는지 확인하세요."
+          }
 
       - name: 내장 서버가 Windows에서 켜지는지 확인 (샘플 모드)
         shell: pwsh

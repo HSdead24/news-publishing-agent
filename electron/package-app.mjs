@@ -4,6 +4,8 @@
 // 서버 실행 파일은 빌드하는 OS용으로만 만들어지므로, 대상 OS에서 실행해야 한다.
 // 결과: electron/dist/app/sogang-editorial-<platform>-<arch>.zip
 // Python은 저장소의 .venv를 쓴다. 다른 Python을 쓰려면 PYTHON 환경변수에 경로를 넣는다 (requirements-desktop.txt 설치 필요).
+// 평가판: EDITORIAL_EVAL_OPENAI_KEY / EDITORIAL_EVAL_ANTHROPIC_KEY(와 선택 EDITORIAL_EVAL_EXPIRES)가 있으면 평가 전용 키를
+//   resources/evaluation.json으로 넣는다. 키 값은 출력하지 않는다. Windows 평가판은 GitHub Actions가 버전 태그 빌드에서만 넣는다.
 import { packager } from '@electron/packager';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -83,6 +85,19 @@ writeFileSync(join(wordpress, 'NOTICE.txt'), [
 ].join('\n'));
 console.log(`패키지 ${copied}개, WordPress ${WORDPRESS_VERSION}`);
 
+// 평가 전용 API 키 (있을 때만). 파일을 열어도 키가 바로 보이지 않게 base64로 적지만, 암호화는 아니다.
+const evaluationKeys = Object.fromEntries([['openai', 'EDITORIAL_EVAL_OPENAI_KEY'], ['anthropic', 'EDITORIAL_EVAL_ANTHROPIC_KEY']]
+  .map(([provider, name]) => [provider, (process.env[name] || '').trim()])
+  .filter(([, key]) => key)
+  .map(([provider, key]) => [provider, Buffer.from(key, 'utf8').toString('base64')]));
+const evaluation = Object.keys(evaluationKeys).length ? join(staging, 'evaluation.json') : null;
+if (evaluation) {
+  writeFileSync(evaluation, JSON.stringify({ expires: (process.env.EDITORIAL_EVAL_EXPIRES || '').trim(), keys: evaluationKeys }));
+  console.log(`평가용 API 키 포함: ${Object.keys(evaluationKeys).join(', ')}`);
+} else {
+  console.log('평가용 API 키 없음 (담당자가 설정에서 입력)');
+}
+
 console.log('\n[4/5] Electron 앱 만들기');
 const [bundle] = await packager({
   dir: directory, out: output, overwrite: true, name: 'Sogang Editorial',
@@ -97,6 +112,7 @@ const [bundle] = await packager({
 const resources = windows ? join(bundle, 'resources') : join(bundle, 'Sogang Editorial.app', 'Contents', 'Resources');
 cpSync(server, join(resources, 'server'), { recursive: true, verbatimSymlinks: true });
 cpSync(wordpress, join(resources, 'wordpress'), { recursive: true, verbatimSymlinks: true });
+if (evaluation) cpSync(evaluation, join(resources, 'evaluation.json'));
 
 console.log('\n[5/5] 압축');
 const filename = `sogang-editorial-${target}.zip`;

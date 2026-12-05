@@ -68,6 +68,7 @@ button:disabled { opacity: .55; cursor: default; }
 /* 설정 창 */
 .settings main { max-width: 600px; margin: 0 auto; padding: 26px 28px 30px; }
 .settings .intro { margin: 0 0 16px; padding: 12px 14px; border-radius: 8px; background: #f8eef1; line-height: 1.6; }
+.settings .intro.evaluation { background: #eef3fb; }
 fieldset { margin: 0 0 14px; padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: 9px; }
 fieldset.muted { opacity: .55; }
 legend { padding: 0 6px; font-weight: 750; }

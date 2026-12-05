@@ -8,13 +8,16 @@
 
 1. Windows 10·11 x64에서는 [Windows ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.1/sogang-editorial-win32-x64.zip)을 받습니다. ZIP을 폴더째 풀고 그 안의 **`Sogang Editorial.exe`**를 실행합니다.
 2. Apple Silicon Mac에서는 [Mac ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.1/sogang-editorial-darwin-arm64.zip)을 받아 압축을 풀고 **Sogang Editorial** 앱을 엽니다.
-3. 첫 화면에서 **샘플 모드로 둘러보기**를 선택합니다. 기사 검색 → 번역 → 검토·명칭 확인 → 승인·게시 결과 흐름을 예시 자료로 체험할 수 있습니다. 샘플 모드에서는 번역 서비스나 WordPress 계정 없이 실행할 수 있습니다.
+3. 첫 화면의 설정 창에서 **실제 모드**를 그대로 두고 **저장하고 시작**을 누릅니다.
+   - **Windows 판**에는 평가 전용 API 키(OpenAI·Anthropic, 2027년 1월 3일까지)가 들어 있어 키를 입력하지 않아도 실제 기사를 번역할 수 있습니다. 한도를 넘었거나 실제 업무에 쓸 때는 설정에서 본인 키로 교체합니다.
+   - **Mac 판**에는 평가용 키가 없습니다. 본인 API 키를 입력하거나, 키 없이 화면만 볼 때는 **샘플 모드로 둘러보기**를 선택합니다.
+   - 게시는 앱 안의 시험용 WordPress로 되므로 WordPress 정보는 입력하지 않습니다.
 
 [담당자 운영 매뉴얼](docs/operator-manual.md)에서 설치, 초기 설정, 기사 처리, 장애 대응과 인수인계 방법을 확인할 수 있습니다.
 
 ### 실제 모드와 비용
 
-실제 기사를 번역해 게시하려면 설정 창에서 **실제 모드**를 선택합니다. 인터넷 연결과 선택한 번역·교정 서비스의 API 키·모델 사용 권한이 필요합니다. 기본 서비스는 번역에 OpenAI, 교정에 Anthropic을 사용합니다.
+실제 기사를 번역해 게시하려면 설정 창에서 **실제 모드**를 선택합니다. 인터넷 연결과 선택한 번역·교정 서비스의 API 키·모델 사용 권한이 필요합니다(Windows 평가판은 평가용 키 포함). 기본 서비스는 번역에 OpenAI, 교정에 Anthropic을 사용합니다.
 
 게시할 WordPress는 기본으로 **앱 안의 시험용 WordPress**를 씁니다. 앱이 이 PC 안에서 WordPress를 함께 켜고 게시 계정까지 연결하므로 WordPress 주소·계정·비밀번호를 입력하지 않아도 되고, 게시한 글은 **게시된 기사 보기**로 브라우저에서 확인합니다. 운영 중인 다른 WordPress에 게시할 때만 **다른 WordPress 사이트**를 골라 URL·게시 계정·애플리케이션 비밀번호를 입력하고 **연결 확인**을 누릅니다.
 
