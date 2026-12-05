@@ -2,7 +2,7 @@
 
 ## 제출 버전
 
-제출 실행본은 GitHub Release [v0.3.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.1)의 Windows x64·Apple Silicon Mac ZIP입니다. 제출 당시 코드를 확인하려면 같은 태그의 소스를 사용합니다. 이전 Release [v0.2.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1)(커밋 `ba23f81`)에는 앱 안의 시험용 WordPress가 없습니다. 이후 수정은 현재 개발 브랜치에서 진행합니다.
+제출 실행본은 GitHub Release [v0.3.0-beta.2](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.2)의 Windows x64·Apple Silicon Mac ZIP입니다(Windows ZIP에만 평가용 API 키 포함). 제출 당시 코드를 확인하려면 같은 태그의 소스를 사용합니다. 이전 Release [v0.3.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.1)(커밋 `364e8ae`)에는 평가용 API 키가 없고, [v0.2.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1)(커밋 `ba23f81`)에는 앱 안의 시험용 WordPress도 없습니다. 이후 수정은 현재 개발 브랜치에서 진행합니다.
 
 ## 코드 위치
 
