@@ -68,6 +68,7 @@ export function showGuide(container) {
           </ul></dd>
           <dt id="guide-desktop-title" tabindex="-1">플로팅 창</dt>
           <dd>웹앱 상단의 <strong>플로팅 창</strong> 버튼으로 켜고 끕니다. 앱에서 연결을 요청하면 승인해 주세요. 창이 열리지 않으면 아래 설치·연결 안내를 확인합니다. 창 왼쪽 위의 <strong>S</strong>는 기사 검색을 엽니다. <strong>신규 기사</strong>는 오늘 새로 발견한 기사가 있으면 오른쪽에 <strong>NEW</strong>가 표시되고, 눌러서 목록을 확인하면 사라집니다. 그 아래 <strong>번역 중</strong>·<strong>승인 대기</strong>·<strong>게시 완료</strong>·<strong>실패·확인 필요</strong>는 현재 진행상황의 단계별 건수이며, 누르면 해당 단계 목록이 웹앱에서 열립니다. 창은 30초마다 갱신됩니다.
+            ${inApp ? '<p>메인 창의 <strong>×</strong>를 누르면 창이 숨겨지고 플로팅 창은 계속 표시됩니다. 플로팅 창에서 항목을 누르면 메인 창이 다시 열립니다. 프로그램을 끝내려면 Windows의 <strong>파일 → 종료</strong> 또는 Mac의 <strong>서강 기사 편집실 → 종료</strong>를 선택합니다.</p>' : ''}
             <div data-guide-desktop></div></dd>
         </dl>
       </section>

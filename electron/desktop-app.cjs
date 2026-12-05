@@ -38,6 +38,12 @@ function start({ setApi, panel }) {
       show: false, backgroundColor: '#ffffff', webPreferences,
     });
     main.once('ready-to-show', () => main.show());
+    main.on('close', (event) => {
+      if (quitting || starting || !embedded.apiUrl()) return;
+      event.preventDefault();
+      main.hide();
+      if (!panel.isOpen()) panel.open();
+    });
     main.on('closed', () => {
       main = undefined;
       if (!settingsWindow) app.quit();
@@ -225,10 +231,14 @@ function start({ setApi, panel }) {
     return { ok: true };
   });
 
-  app.on('second-instance', () => {
+  function focusApp() {
+    if (quitting) return;
     if (settingsWindow) settingsWindow.focus();
     else showMain();
-  });
+  }
+
+  app.on('second-instance', focusApp);
+  app.on('activate', focusApp);
   app.on('before-quit', (event) => {
     if (quitting) return;
     event.preventDefault();
@@ -250,9 +260,12 @@ function start({ setApi, panel }) {
     else openSettings(); // 처음 실행: 설정부터
   });
 
-  // 웹앱 상단의 '플로팅 창' 버튼이 바로 켜짐·꺼짐을 보이도록 알린다
+  // 숨은 메인 창을 다시 열어 두 창이 모두 사라지는 상황을 막는다.
   function panelChanged() {
-    if (main && !main.isDestroyed()) main.webContents.send('desktop:panel-changed', panel.isOpen());
+    if (!main || main.isDestroyed()) return;
+    const open = panel.isOpen();
+    main.webContents.send('desktop:panel-changed', open);
+    if (!open && !starting && !quitting && !main.isVisible()) showMain();
   }
 
   return { navigate, panelChanged };
