@@ -1,5 +1,5 @@
 // 서버를 품은 데스크톱 앱의 창·메뉴: 시작 화면 → 메인 창(웹앱) + 플로팅 창, 설정 창.
-const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const embedded = require('./embedded.cjs');
 
@@ -71,9 +71,17 @@ function start({ setApi, panel }) {
     starting = true;
     panel.close();
     setApi(null);
-    showStatus('loading', '서버를 시작하는 중입니다. 처음 실행할 때는 1분 정도 걸릴 수 있습니다.');
     try {
-      const { apiUrl } = await embedded.startServer(embedded.loadSettings());
+      const settings = embedded.loadSettings();
+      let site = null;
+      if (embedded.usesBuiltinWordPress(settings)) {
+        showStatus('loading', '시험용 WordPress를 준비하는 중입니다. 처음 실행할 때는 1분 정도 걸릴 수 있습니다.');
+        site = await embedded.startWordPress();
+      } else {
+        await embedded.stopWordPress();
+      }
+      showStatus('loading', '서버를 시작하는 중입니다. 처음 실행할 때는 1분 정도 걸릴 수 있습니다.');
+      const { apiUrl } = await embedded.startServer(settings, site);
       setApi(apiUrl);
       if (!main) createMain();
       await main.loadURL(`${embedded.WEB_ORIGIN}/`);
@@ -121,6 +129,18 @@ function start({ setApi, panel }) {
     return panel.isOpen();
   }
 
+  function openTestWordPress() {
+    const url = embedded.wordpressUrl();
+    if (url) {
+      openExternal(url);
+      return;
+    }
+    void dialog.showMessageBox({
+      type: 'info', message: '시험용 WordPress가 꺼져 있습니다.',
+      detail: '설정에서 실제 모드와 \'앱 안의 시험용 WordPress\'를 고르면 앱이 켤 때 함께 켭니다.',
+    });
+  }
+
   function buildMenu() {
     const mac = process.platform === 'darwin';
     const settingsItem = { label: '설정…', accelerator: 'CmdOrCtrl+,', click: openSettings };
@@ -156,6 +176,7 @@ function start({ setApi, panel }) {
         label: '도움말',
         submenu: [
           { label: '사용 설명서', click: () => navigate('#/guide') },
+          { label: '시험용 WordPress 열기', click: openTestWordPress },
           { type: 'separator' },
           { label: '데이터 폴더 열기', click: () => shell.openPath(embedded.folders().root) },
           { label: '로그 폴더 열기', click: () => shell.openPath(embedded.folders().logs) },
@@ -213,7 +234,7 @@ function start({ setApi, panel }) {
     event.preventDefault();
     quitting = true;
     panel.close();
-    void embedded.stopServer().finally(() => app.quit());
+    void Promise.allSettled([embedded.stopServer(), embedded.stopWordPress()]).finally(() => app.quit());
   });
 
   app.whenReady().then(() => {

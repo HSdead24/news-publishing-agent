@@ -1,0 +1,12 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "steps": [
+    { "step": "defineWpConfigConsts", "consts": { "WP_ENVIRONMENT_TYPE": "local" } },
+    { "step": "setSiteOptions", "options": {
+      "blogname": "Sogang Editorial (Test WordPress)",
+      "blogdescription": "서강 기사 편집실 시험용 WordPress",
+      "permalink_structure": "/%postname%/"
+    } },
+    { "step": "runPHP", "code": "<?php\nrequire '/wordpress/wp-load.php';\n// 시작할 때마다: 게시 전용 계정을 확인하고, 이전 앱 비밀번호를 폐기한 뒤 새로 발급해 앱에만 넘긴다.\n$login = 'news-agent';\n$user = get_user_by('login', $login);\n$id = $user ? $user->ID : wp_insert_user(['user_login' => $login, 'user_pass' => wp_generate_password(32), 'role' => 'editor', 'display_name' => 'Sogang Editorial', 'user_email' => 'news-agent@example.invalid']);\nif (is_wp_error($id)) { throw new Exception($id->get_error_message()); }\n(new WP_User($id))->set_role('editor');\nforeach (WP_Application_Passwords::get_user_application_passwords($id) as $item) {\n  if ($item['name'] === 'sogang-editorial') { WP_Application_Passwords::delete_application_password($id, $item['uuid']); }\n}\n$created = WP_Application_Passwords::create_new_application_password($id, ['name' => 'sogang-editorial']);\nif (is_wp_error($created)) { throw new Exception($created->get_error_message()); }\n// 관리자 기본 비밀번호(admin/password)를 쓰지 못하게 매번 무작위로 바꾼다\n$admin = get_user_by('login', 'admin');\nif ($admin) { wp_set_password(wp_generate_password(32), $admin->ID); }\nfile_put_contents('/editorial-private/app-password', $created[0]);\n" }
+  ]
+}

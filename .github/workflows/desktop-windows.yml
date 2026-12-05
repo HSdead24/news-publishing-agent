@@ -68,6 +68,22 @@ jobs:
           if (-not (Test-Path "$work/glossary/glossary.json")) { throw "용어표가 사용자 폴더로 복사되지 않았습니다" }
           Stop-Process -Id $process.Id
 
+      - name: 시험용 WordPress가 Windows에서 켜지는지 확인 (앱의 Electron으로 실행)
+        shell: pwsh
+        run: |
+          $app = Resolve-Path "electron/dist/app/Sogang Editorial-win32-x64"
+          $work = Join-Path $env:RUNNER_TEMP "wp-smoke"
+          $env:ELECTRON_RUN_AS_NODE = "1"
+          $arguments = @('"electron/builtin-wp/smoke.cjs"', "`"$work`"", "`"$app/resources/wordpress`"")
+          # Electron은 창 프로그램이라 끝날 때까지 기다리고 출력을 파일로 받는다
+          $process = Start-Process -FilePath "$app/Sogang Editorial.exe" -ArgumentList $arguments -Wait -PassThru -NoNewWindow `
+            -RedirectStandardOutput "$work-out.log" -RedirectStandardError "$work-err.log"
+          Get-Content "$work-out.log", "$work-err.log" -ErrorAction SilentlyContinue
+          if ($process.ExitCode -ne 0) {
+            Get-Content "$work/logs/wordpress-console.log" -Tail 40 -ErrorAction SilentlyContinue
+            throw "시험용 WordPress 점검 실패 (종료 코드 $($process.ExitCode))"
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: sogang-editorial-win32-x64

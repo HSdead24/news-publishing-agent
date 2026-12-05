@@ -1,4 +1,4 @@
-// 데스크톱 앱 설정 화면: 번역·검증 서비스, API 키, WordPress 계정.
+// 데스크톱 앱 설정 화면: 번역·검증 서비스, API 키, 게시할 WordPress(앱 안의 시험용 / 다른 사이트).
 // 서비스별 기본 모델은 common/config.py의 DEFAULT_MODELS와 같게 유지한다.
 const PROVIDERS = [
   ['openai', 'OpenAI (ChatGPT)', 'gpt-6-luna'],
@@ -14,6 +14,7 @@ const field = (name) => form.elements[name];
 function values() {
   const data = Object.fromEntries(new FormData(form));
   data.mode = form.querySelector('[name=mode]:checked')?.value || 'live';
+  data.wp_target = form.querySelector('[name=wp_target]:checked')?.value || 'builtin';
   return data;
 }
 
@@ -25,7 +26,9 @@ function showModelHints() {
 }
 
 function showMode() {
-  const sample = values().mode === 'sample';
+  const { mode, wp_target: target } = values();
+  const sample = mode === 'sample';
+  document.querySelector('#wp-external').hidden = target !== 'external';
   for (const fieldset of form.querySelectorAll('fieldset')) {
     if (fieldset.querySelector('[name=mode]')) continue;
     fieldset.classList.toggle('muted', sample);
@@ -45,6 +48,7 @@ async function load() {
   }
   for (const [name, value] of Object.entries(saved)) {
     if (name === 'mode') form.querySelector(`[name=mode][value=${value === 'sample' ? 'sample' : 'live'}]`).checked = true;
+    else if (name === 'wp_target') form.querySelector(`[name=wp_target][value=${value === 'external' ? 'external' : 'builtin'}]`).checked = true;
     else if (field(name)) field(name).value = value;
   }
   for (const name of SECRETS) field(name).placeholder = stored[name] ? '저장됨 · 바꾸려면 새로 입력' : '';

@@ -10,7 +10,8 @@
   <body class="settings">
     <main>
       <h1>설정</h1>
-      <p class="intro" id="intro" hidden>처음 실행하셨습니다. 번역에 쓸 API 키와 게시할 WordPress 계정을 입력해 주세요.
+      <p class="intro" id="intro" hidden>처음 실행하셨습니다. 번역에 쓸 API 키를 입력해 주세요.
+        게시는 기본으로 <strong>앱 안의 시험용 WordPress</strong>를 써서 따로 입력할 것이 없습니다.
         키 없이 화면만 먼저 보려면 아래의 <strong>샘플 모드로 둘러보기</strong>를 누르세요.</p>
       <form id="form" novalidate>
         <fieldset>
@@ -33,14 +34,20 @@
           <label>모델 <small>비우면 기본 모델</small> <input name="proofread_model" autocomplete="off" spellcheck="false"></label>
         </fieldset>
 
-        <fieldset>
-          <legend>WordPress (게시할 홈페이지)</legend>
-          <label>주소 <input name="wp_base_url" type="url" placeholder="http://localhost:8080" autocomplete="off" spellcheck="false"></label>
-          <label>게시용 계정 <input name="wp_user" autocomplete="off" spellcheck="false"></label>
-          <label>애플리케이션 비밀번호 <small>로그인 비밀번호가 아닙니다</small>
-            <input name="wp_app_password" type="password" autocomplete="off" spellcheck="false"></label>
-          <div class="row"><button type="button" class="secondary" id="check">연결 확인</button>
-            <span id="check-result" role="status"></span></div>
+        <fieldset data-role="wordpress">
+          <legend>게시할 WordPress</legend>
+          <label class="choice"><input type="radio" name="wp_target" value="builtin"> 앱 안의 시험용 WordPress
+            <small>평가·시연용. 입력할 것 없이 이 PC 안에서 WordPress를 띄워 게시합니다 (이 PC에서만 볼 수 있음)</small></label>
+          <label class="choice"><input type="radio" name="wp_target" value="external"> 다른 WordPress 사이트
+            <small>운영 중인 홈페이지 등. 사이트 운영자에게 받은 주소·계정·애플리케이션 비밀번호가 필요합니다</small></label>
+          <div id="wp-external">
+            <label>주소 <input name="wp_base_url" type="url" placeholder="https://example.com" autocomplete="off" spellcheck="false"></label>
+            <label>게시용 계정 <input name="wp_user" autocomplete="off" spellcheck="false"></label>
+            <label>애플리케이션 비밀번호 <small>로그인 비밀번호가 아닙니다</small>
+              <input name="wp_app_password" type="password" autocomplete="off" spellcheck="false"></label>
+            <div class="row"><button type="button" class="secondary" id="check">연결 확인</button>
+              <span id="check-result" role="status"></span></div>
+          </div>
         </fieldset>
 
         <p class="note">API 키와 비밀번호는 이 컴퓨터의 암호 저장소로 암호화해 저장합니다. 저장된 값은 다시 보여 주지 않으며, 칸을 비워 두면 그대로 유지됩니다.</p>

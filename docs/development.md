@@ -2,14 +2,14 @@
 
 ## 제출 버전
 
-제출 실행본은 GitHub Release [v0.2.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1)의 Windows x64·Apple Silicon Mac ZIP입니다. 태그는 커밋 `ba23f81`을 가리킵니다. 제출 당시 코드를 확인하려면 해당 태그의 소스를 사용합니다. 이후 수정은 현재 개발 브랜치에서 진행합니다.
+제출 실행본은 GitHub Release [v0.3.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.1)의 Windows x64·Apple Silicon Mac ZIP입니다. 제출 당시 코드를 확인하려면 같은 태그의 소스를 사용합니다. 이전 Release [v0.2.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1)(커밋 `ba23f81`)에는 앱 안의 시험용 WordPress가 없습니다. 이후 수정은 현재 개발 브랜치에서 진행합니다.
 
 ## 코드 위치
 
 | 경로 | 유지보수 작업 |
 | --- | --- |
 | `webapp/src/` | 기사 검색, 초안 편집·명칭 확인·게시·진행상황 화면 |
-| `electron/`, `desktop/` | 설정 창, 메인·플로팅 창, 내장 API 서버 시작과 패키징 |
+| `electron/`, `desktop/` | 설정 창, 메인·플로팅 창, 내장 API 서버와 앱 안 시험용 WordPress 시작, 패키징 |
 | `api/main.py`, `api/backend.py`, `common/store.py` | HTTP 경로, 샘플·실제 동작, SQLite 저장 |
 | `collector/`, `translation/` | 기사 수집·감시, 모델 연결과 번역·교정 지시문 |
 | `glossary/`, `publisher/` | 용어표·인명·확인된 명칭, WordPress 미디어·글 등록 및 재시도 |
@@ -31,7 +31,20 @@
 
 ## 시험용 WordPress와 실제 모드
 
-`.env.example`을 `.env`로 복사해 필요한 항목을 로컬에서 채웁니다. 실제 수집·번역·게시에는 인터넷, 단계별 AI API 키·모델 권한, WordPress 게시 권한이 필요합니다. 로컬 시험 사이트를 쓸 경우 Docker Compose v2를 준비하고 macOS·Linux에서는 `bash wordpress/wp.sh up`, Windows에서는 `.\wordpress\wp.ps1 up`을 실행합니다. 생성된 `WP_BASE_URL`, `WP_USER`, `WP_APP_PASSWORD` 값을 로컬 설정에 넣습니다. 데스크톱 앱은 **설정… → 연결 확인**을 사용합니다. 개발 서버·CLI는 `python -m publisher check`로 연결을 확인할 수 있습니다.
+`.env.example`을 `.env`로 복사해 필요한 항목을 로컬에서 채웁니다. 실제 수집·번역·게시에는 인터넷, 단계별 AI API 키·모델 권한, WordPress 게시 권한이 필요합니다. 로컬 시험 사이트를 쓸 경우 Docker Compose v2를 준비하고 macOS·Linux에서는 `bash wordpress/wp.sh up`, Windows에서는 `.\wordpress\wp.ps1 up`을 실행합니다. 생성된 `WP_BASE_URL`, `WP_USER`, `WP_APP_PASSWORD` 값을 로컬 설정에 넣습니다. 개발 서버·CLI는 `python -m publisher check`로 연결을 확인할 수 있습니다.
+
+### 데스크톱 앱 안의 시험용 WordPress
+
+데스크톱 앱은 설정의 **게시할 WordPress**가 기본값 **앱 안의 시험용 WordPress**이고 실제 모드이면, [WordPress Playground](https://github.com/WordPress/wordpress-playground)로 이 PC 안에 WordPress를 띄워 게시 대상으로 씁니다. Docker·PHP 설치가 필요 없고, 평가자는 WordPress 값을 입력하지 않습니다. **다른 WordPress 사이트**를 고르면 주소·계정·애플리케이션 비밀번호를 입력하고 **연결 확인**을 사용합니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 코드 | `electron/wordpress.cjs`(켜기·끄기), `electron/builtin-wp/`(실행기 `runner.mjs`, 시작 설정 `blueprint.json`, 점검 `smoke.cjs`, 본체 내려받기 `fetch-core.mjs`) |
+| 실행 | 앱의 Electron을 `ELECTRON_RUN_AS_NODE=1`로 실행해 Playground CLI를 띄웁니다. PHP 8.3, WordPress 본체는 앱에 넣은 고정 버전(`fetch-core.mjs`의 `WORDPRESS_VERSION`)을 씁니다. |
+| 접속 | `127.0.0.1`에서만 받습니다(`runner.mjs`). 포트는 처음 정한 값(기본 18640)을 `wordpress/state.json`에 두고 계속 씁니다. 게시한 사진 주소에 포트가 들어가기 때문입니다. |
+| 계정 | 시작할 때마다 `blueprint.json`이 편집자 권한 `news-agent` 계정을 확인하고, 이전 애플리케이션 비밀번호를 폐기한 뒤 새로 발급합니다. 앱은 그 값을 메모리에만 두고 서버의 `WP_*` 환경변수로 넘깁니다. 관리자 비밀번호는 시작할 때마다 무작위로 바뀝니다. |
+| 데이터 | 사용자 데이터 폴더의 `wordpress/site`(WordPress 파일·SQLite·업로드). 로그는 `logs/wordpress-console.log`. |
+| 점검 | 개발 중: `node electron/builtin-wp/fetch-core.mjs` 후 `ELECTRON_RUN_AS_NODE=1 electron/node_modules/.bin/electron electron/builtin-wp/smoke.cjs <작업 폴더>`. 만든 앱: 같은 명령에 앱의 Electron 실행 파일과 세 번째 인자 `<앱의 resources/wordpress>`. |
 
 회귀 확인에는 사진·캡션이 있는 기사로 검색 → 검토·편집 → 명칭 확정 → 게시 성공·실패·결과 불명과 같은 승인본 재시도를 포함합니다. 외부 서비스가 필요한 확인은 지정된 시험 사이트와 승인된 계정을 사용합니다. 설정과 로그·SQLite·이미지는 Git에 포함하지 않습니다.
 
@@ -42,8 +55,9 @@
 ## 데스크톱 패키징과 향후 배포
 
 1. 대상 OS에서 Python 가상환경에 `requirements-desktop.txt`를 설치한 뒤 `npm --prefix webapp ci`와 `npm --prefix electron ci`를 실행합니다.
-2. `npm --prefix electron run package-app`으로 웹앱·PyInstaller 서버·Electron 앱을 묶습니다. Windows x64는 Windows에서, Apple Silicon Mac은 Apple Silicon에서 빌드합니다. 결과는 `electron/dist/app/sogang-editorial-<platform>-<arch>.zip`입니다.
-3. Windows 자동 빌드는 [desktop-windows 워크플로](../.github/workflows/desktop-windows.yml)의 수동 실행을 사용할 수 있습니다. 현재 설정은 `v*` 태그의 빌드 결과를 그 태그의 Release에 첨부합니다.
+2. `npm --prefix electron run package-app`으로 웹앱·PyInstaller 서버·시험용 WordPress(Playground와 PHP 8.3, WordPress 본체)·Electron 앱을 묶습니다. WordPress 본체는 처음 한 번 wordpress.org에서 받아 공개 확인값으로 검사한 뒤 `electron/dist/wordpress-core`에 보관합니다. Windows x64는 Windows에서, Apple Silicon Mac은 Apple Silicon에서 빌드합니다. 결과는 `electron/dist/app/sogang-editorial-<platform>-<arch>.zip`입니다.
+3. Windows 자동 빌드는 [desktop-windows 워크플로](../.github/workflows/desktop-windows.yml)의 수동 실행을 사용할 수 있습니다. 내장 서버(샘플 모드)와 시험용 WordPress가 Windows에서 켜지는지 점검하며, `v*` 태그의 빌드 결과를 그 태그의 Release에 첨부합니다.
+   - 시험용 WordPress가 들어가 ZIP 크기가 늘었습니다(Mac 기준 145MB → 241MB, 설치 후 293MB → 616MB). WordPress Playground(GPL-2.0-or-later)와 WordPress 본체(GPL-2.0-or-later)의 고지는 앱의 `resources/wordpress/NOTICE.txt`에 넣습니다.
 4. 다음 배포 때는 검증한 커밋을 새 버전 태그로 지정하고, 해당 태그에서 만든 ZIP을 Release에 연결합니다. Windows에서는 ZIP 전체를 풀어 **Sogang Editorial.exe**가 뜨는지 확인한 뒤 샘플 모드 및 진행상황·플로팅 창 이동을 점검합니다.
 
 현행 사용자 흐름은 [담당자 운영 매뉴얼](operator-manual.md)에 정리했습니다.
