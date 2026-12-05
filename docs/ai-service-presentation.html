@@ -44,6 +44,10 @@
       --body-font: "KoPubWorld Dotum", "Apple SD Gothic Neo", sans-serif;
       --title-font: Sogang, "KoPubWorld Batang", serif;
       --english-font: "Noto Serif KR", Georgia, serif;
+      --subheading-size: 1.58cqw;
+      --body-size: 1.34cqw;
+      --note-size: 1.16cqw;
+      --label-size: .99cqw;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -89,7 +93,7 @@
 
     .section-label {
       color: var(--accent);
-      font-size: .99cqw;
+      font-size: var(--label-size);
       font-weight: 700;
       letter-spacing: .10em;
       line-height: 1.4;
@@ -102,15 +106,15 @@
     }
     h1 { font-size: 6.25cqw; line-height: 1.02; }
     h2 { font-size: 4.08cqw; line-height: 1.15; }
-    h3 { font-size: 1.58cqw; line-height: 1.32; }
-    p, li, th, td, dd { word-break: keep-all; overflow-wrap: break-word; }
-    p, li, td, dd { font-size: 1.45cqw; line-height: 1.48; }
+    h3 { font-size: var(--subheading-size); line-height: 1.32; }
+    p, li, th, td, dt, dd { word-break: keep-all; overflow-wrap: break-word; }
+    p, li, th, td, dt, dd { font-size: var(--body-size); line-height: 1.48; }
     .accent { color: var(--accent); }
     [lang="en"] { font-family: var(--english-font); }
     [lang="zh-Hant"] { font-family: "KoPubWorld Batang", serif; }
     .slide-header { display: grid; gap: .65cqw; }
-    .summary { color: var(--muted); font-size: 1.52cqw; line-height: 1.49; }
-    .small { color: var(--muted); font-size: 1.16cqw; line-height: 1.48; }
+    .summary { color: var(--muted); }
+    .small { color: var(--muted); font-size: var(--note-size); }
     .rule { width: 4.2cqw; height: .26cqw; background: var(--accent); }
     .highlight { color: var(--accent); font-weight: 700; }
 
@@ -129,13 +133,13 @@
       gap: 2.2cqw;
       padding: 6cqw 4.5cqw 6cqw 6.4cqw;
     }
-    .title-left .summary { font-size: 1.9cqw; max-width: 38cqw; }
+    .title-left .summary { max-width: 38cqw; }
     .category-tag {
       display: inline-block;
       padding: .42cqw .72cqw;
       color: var(--accent-dark);
       background: var(--accent-soft);
-      font-size: 1.01cqw;
+      font-size: var(--label-size);
       font-weight: 700;
     }
     .title-right {
@@ -165,14 +169,13 @@
     }
     .title-right .cover-word {
       font-family: var(--title-font);
-      font-size: 2.65cqw;
-      line-height: 1.16;
+      font-size: var(--subheading-size);
+      line-height: 1.32;
       letter-spacing: -.045em;
     }
     .title-right .cover-note {
       padding-top: 1.4cqw;
       border-top: 1px solid #ffffff65;
-      font-size: 1.27cqw;
       color: #ffede9;
     }
 
@@ -200,7 +203,7 @@
     }
     .step-list li::before {
       content: counter(step, decimal-leading-zero);
-      font: 700 1.23cqw/1.4 var(--english-font);
+      font: 700 var(--note-size)/1.4 var(--english-font);
       color: var(--accent);
     }
 
@@ -229,31 +232,30 @@
       text-align: center;
     }
     .flow-step ul { padding-left: 1.24cqw; display: grid; align-content: start; gap: .45cqw; }
-    .flow-step li { font-size: 1.34cqw; }
     .flow-branch {
       padding: .65cqw .75cqw;
       background: var(--accent-soft);
       color: var(--accent-dark);
-      font-size: 1.14cqw;
+      font-size: var(--note-size);
     }
     .flow-branch strong { display: block; }
     .return-path {
       border-left: .28cqw solid var(--accent);
       padding: .85cqw 1.2cqw;
       background: var(--accent-soft);
-      font-size: 1.38cqw;
+      font-size: var(--note-size);
     }
     .mag-card { display: grid; align-content: start; gap: .56cqw; }
-    .mag-card p { font-size: 1.34cqw; }
-    .card-number { font: 700 1.1cqw/1.4 var(--english-font); color: var(--accent); }
+    .mag-card ul { display: grid; gap: .32cqw; padding-left: 1.24cqw; }
+    .mag-card li::marker { color: var(--accent); }
+    .card-number { font: 700 var(--note-size)/1.4 var(--english-font); color: var(--accent); }
 
     .matrix { width: 100%; border-collapse: collapse; border-top: .25cqw solid var(--accent); }
     .matrix th, .matrix td { padding: .83cqw 1.05cqw; text-align: left; vertical-align: top; }
-    .matrix th { width: 28%; font-size: 1.38cqw; line-height: 1.4; }
-    .matrix td { font-size: 1.37cqw; }
+    .matrix th { width: 28%; }
     .matrix tr { border-bottom: 1px solid var(--line); }
     .matrix tr:nth-child(even) { background: #ffffff85; }
-    .matrix.compact th, .matrix.compact td { padding: .7cqw .8cqw; font-size: 1.24cqw; }
+    .matrix.compact th, .matrix.compact td { padding: .7cqw .8cqw; }
     .matrix.compact th { width: 31%; }
 
     .cost-card {
@@ -266,7 +268,7 @@
     }
     .cost-card .section-label, .cost-card .small { color: #ffdfdc; }
     .cost-amount { font: 700 3.7cqw/1 var(--english-font); }
-    .cost-card p { font-size: 1.25cqw; }
+    .cost-card p { font-size: var(--note-size); }
 
     .manual-layout {
       display: grid;
@@ -276,7 +278,8 @@
     }
     .manual-layout > div { min-width: 0; }
     .installation-footer { display: grid; gap: .65cqw; }
-    .manual-layout .step-list li { font-size: 1.31cqw; line-height: 1.46; padding-block: .69cqw; }
+    .manual-layout .step-list li,
+    .manual-layout .feature-list li { padding-block: .69cqw; }
     .screenshot { display: grid; gap: .7cqw; align-content: start; }
     .capture {
       display: grid;
@@ -298,13 +301,13 @@
       min-height: 0;
       object-fit: contain;
     }
-    .screenshot figcaption { font-size: 1.15cqw; line-height: 1.4; color: var(--muted); }
+    .screenshot figcaption { font-size: var(--note-size); line-height: 1.48; color: var(--muted); }
     .manual-result .capture { aspect-ratio: 16 / 10; }
-    .failure-note { margin-top: .78cqw; font-size: 1.16cqw; line-height: 1.45; color: var(--muted); }
+    .failure-note { margin-top: .78cqw; font-size: var(--note-size); color: var(--muted); }
     .handover { margin: 0; display: grid; gap: .88cqw; }
     .handover > div { padding: .88cqw 0 0; border-top: 1px solid #665d53; }
-    .handover dt { color: #fff; font-size: 1.48cqw; font-weight: 700; }
-    .handover dd { margin: .2cqw 0 0; font-size: 1.35cqw; }
+    .handover dt { color: #fff; font-weight: 700; }
+    .handover dd { margin: .2cqw 0 0; }
 
     .progress { position: absolute; z-index: 3; inset: 0 auto auto 0; height: .22cqw; background: var(--accent); transition: width .24s ease; }
     .counter, .controls { position: absolute; z-index: 3; bottom: .85cqw; }
@@ -386,7 +389,7 @@
     </section>
 
     <section class="slide slide-light" aria-labelledby="workflow-title"
-      data-notes="신규 기사를 감시하더라도 번역은 담당자의 선택으로 시작합니다. 미확정 명칭이 남으면 검토로 돌아갑니다. 기본 게시 대상은 앱 안의 시험용 WordPress입니다. 게시 실패나 결과 확인이 필요한 경우 같은 승인본으로 재시도합니다.">
+      data-notes="신규 기사를 감시하더라도 번역은 담당자의 선택으로 시작합니다. 여러 기사를 한 번에 선택하면 최대 2건까지 동시에 처리하며, 나머지는 대기합니다. 미확정 명칭이 남으면 검토로 돌아갑니다. 기본 게시 대상은 앱 안의 시험용 WordPress입니다. 게시 실패나 결과 확인이 필요한 경우 같은 승인본으로 재시도합니다.">
       <header class="slide-header">
         <p class="section-label">전체 업무 흐름</p>
         <h2 id="workflow-title">기사 검색부터 게시 확인까지</h2>
@@ -396,6 +399,7 @@
           <h3>수집과 번역</h3>
           <ul>
             <li>기간 검색이나 신규 기사 목록에서 기사를 고릅니다.</li>
+            <li>여러 기사를 한 번에 선택해 번역을 요청할 수 있습니다. 번역은 최대 2건씩 동시에 진행합니다.</li>
             <li>제목·본문·사진·캡션을 수집합니다.</li>
             <li>AI가 번역하고 국문 원문과 대조해 교정합니다.</li>
           </ul>
@@ -427,14 +431,44 @@
         <h2 id="requirements-title">필수 기능 6개를 구현했습니다</h2>
       </header>
       <div class="cards-grid">
-        <article class="mag-card"><span class="card-number">01</span><h3>국문 수집·영문 번역</h3><p>서강 뉴스·서강 피플·연구 성과의 제목·본문·캡션을 번역합니다.</p></article>
-        <article class="mag-card"><span class="card-number">02</span><h3>공식 직제 명칭 적용</h3><p>2026.10.07 직제기구표를 기본 용어표로 제공하며 새 Excel을 검토한 뒤 적용할 수 있습니다.</p></article>
-        <article class="mag-card"><span class="card-number">03</span><h3>검토·수정·승인</h3><p>국·영문 대조 편집과 미리보기를 제공하고, 확인 항목이 남으면 승인을 막습니다.</p></article>
-        <article class="mag-card"><span class="card-number">04</span><h3>시험 사이트 업로드</h3><p>기본값으로 앱 안의 시험용 WordPress에 승인된 제목·본문·사진·캡션을 게시합니다.</p></article>
-        <article class="mag-card"><span class="card-number">05</span><h3>게시 결과·오류 안내</h3><p>게시글 링크를 표시하고, 실패 또는 결과 불명일 때 실패 단계와 원인을 안내합니다.</p></article>
-        <article class="mag-card"><span class="card-number">06</span><h3>재실행 중복 방지</h3><p>기사 ID로 기존 글을 찾아 갱신하고 성공 기록과 업로드한 사진을 재사용합니다.</p></article>
+        <article class="mag-card">
+          <span class="card-number">01</span>
+          <h3>국문 수집·영문 번역</h3>
+          <ul>
+            <li>서강 뉴스·서강 피플·연구 성과의 제목·본문·캡션을 번역합니다.</li>
+            <li>여러 기사를 한 번에 선택해 번역할 수 있습니다.</li>
+          </ul>
+        </article>
+        <article class="mag-card">
+          <span class="card-number">02</span>
+          <h3>공식 직제 명칭 적용</h3>
+          <ul>
+            <li>2026.10.07 직제기구표를 기본으로 사용합니다.</li>
+            <li>새 직제기구표 Excel 파일을 적용하면 이후 번역에 새 공식 명칭을 사용합니다.</li>
+          </ul>
+        </article>
+        <article class="mag-card">
+          <span class="card-number">03</span>
+          <h3>검토·수정·승인</h3>
+          <ul><li>국·영문 대조 편집과 미리보기를 제공하고, 확인 항목이 남으면 승인을 막습니다.</li></ul>
+        </article>
+        <article class="mag-card">
+          <span class="card-number">04</span>
+          <h3>시험 사이트 업로드</h3>
+          <ul><li>기본값으로 앱 안의 시험용 WordPress에 승인된 제목·본문·사진·캡션을 게시합니다.</li></ul>
+        </article>
+        <article class="mag-card">
+          <span class="card-number">05</span>
+          <h3>게시 결과·오류 안내</h3>
+          <ul><li>게시글 링크를 표시하고, 실패 또는 결과 불명일 때 실패 단계와 원인을 안내합니다.</li></ul>
+        </article>
+        <article class="mag-card">
+          <span class="card-number">06</span>
+          <h3>재실행 중복 방지</h3>
+          <ul><li>기사 ID로 기존 글을 찾아 갱신하고 성공 기록과 업로드한 사진을 재사용합니다.</li></ul>
+        </article>
       </div>
-      <p class="small"><strong class="highlight">가산점</strong> 한국 시각 기준 1~31일 지정 검색<br><strong class="highlight">추가 기능</strong> 시험용 WordPress 내장·자동 연결, 10분 주기 신규 기사 감시, 플로팅 알림, 일괄 번역, 교정 다시</p>
+      <p class="small"><strong class="highlight">가산점 항목</strong> 한국 시각 기준 1~31일 지정 검색<br><strong class="highlight">추가 기능</strong> 시험용 WordPress 내장·자동 연결, 10분 주기 신규 기사 감시, 플로팅 알림, 교정 단계 재실행</p>
     </section>
 
     <section class="slide" aria-labelledby="quality-title"
@@ -459,7 +493,7 @@
       data-notes="실패 단계부터 재시도할 수 있도록 결과를 저장합니다. WordPress 글 등록 응답이 유실되면 기사 ID와 버전으로 찾습니다. 앱 안의 시험용 WordPress는 실행할 때마다 게시용 비밀번호를 새로 발급해 자동으로 연결합니다. 이 비밀번호는 앱 설정에 저장하지 않습니다.">
       <header class="slide-header">
         <p class="section-label">승인 안전장치와 오류 대응</p>
-        <h2 id="safety-title">실패해도 같은 승인본으로 이어갑니다</h2>
+        <h2 id="safety-title">게시에 실패해도 같은 승인본으로 이어갑니다</h2>
       </header>
       <table class="matrix">
         <tbody>
@@ -498,7 +532,7 @@
     </section>
 
     <section class="slide slide-light" aria-labelledby="installation-title"
-      data-notes="Windows 평가판의 OpenAI·Anthropic 평가용 키는 2027년 1월 3일까지 쓸 수 있으며 사용 한도가 있습니다. 기한·한도에 도달했거나 실제 업무에 쓸 때는 설정에서 본인 키를 입력하고 저장하고 다시 시작을 누릅니다. 다른 WordPress 사이트를 사용할 때만 주소, 게시용 계정, 애플리케이션 비밀번호를 입력하고 연결 확인을 누릅니다. 업무 시간에는 메인 창을 최소화하면 신규 기사 감시가 계속됩니다. 백업에는 시험용 WordPress에 올린 글과 사진도 포함됩니다.">
+      data-notes="Windows 평가판에 포함된 OpenAI·Anthropic API 키는 2027년 1월 3일까지 쓸 수 있으며 사용 한도가 있습니다. 사용 기한이 지났거나 한도를 다 썼을 때, 또는 실제 업무에 사용할 때는 설정에서 본인의 API 키를 입력하고 ‘저장하고 다시 시작’을 누릅니다. 다른 WordPress 사이트에 게시하려면 주소, 게시용 계정, 애플리케이션 비밀번호를 입력하고 ‘연결 확인’을 누릅니다. 메인 창을 최소화해도 새 기사를 계속 확인할 수 있습니다. 백업하려면 도움말에서 데이터 폴더를 열고 앱을 종료한 뒤 폴더 전체를 복사합니다. 시험용 WordPress에 게시한 글과 사진도 함께 백업됩니다. 기사 검토 중 확정해 저장한 명칭은 용어 관리의 ‘확인된 명칭’에서 Excel로 내보낼 수 있습니다.">
       <header class="slide-header">
         <p class="section-label">담당자 운영 매뉴얼</p>
         <h2 id="installation-title">설치와 일상 운영</h2>
@@ -507,27 +541,24 @@
         <div>
           <h3>처음 설정</h3>
           <ol class="step-list">
-            <li><span><strong>ZIP 설치</strong>Windows x64 또는 Apple Silicon Mac용 ZIP을 풉니다. Windows는 <strong>Sogang Editorial.exe</strong>를 실행합니다.</span></li>
-            <li><span><strong>실제 모드</strong>Windows 평가판은 평가용 키를 사용합니다. Mac은 본인 API 키를 입력합니다.</span></li>
-            <li><span><strong>게시 대상 확인</strong>기본값인 <strong>앱 안의 시험용 WordPress</strong>를 두고 <strong>저장하고 시작</strong>을 누릅니다.</span></li>
+            <li><span><strong>설치 파일 열기</strong>Windows x64 또는 Apple Silicon Mac용 ZIP 파일의 압축을 풉니다. Windows에서는 <strong>Sogang Editorial.exe</strong>를 실행합니다.</span></li>
+            <li><span><strong>API 키 준비</strong>Windows 평가판에는 팀이 제공한 평가용 API 키가 포함되어 있습니다(2027년 1월 3일까지, 결제 한도 초과 시 조기 종료). Mac에서 실제 모드를 쓰려면 본인의 API 키를 입력합니다.</span></li>
+            <li><span><strong>앱 시작하기</strong><strong>저장하고 시작</strong>을 누르면 기본 게시 대상인 내장 시험용 WordPress에 자동으로 연결됩니다.</span></li>
             <li><span><strong>플로팅 창 열기</strong>메인 창에서 <strong>플로팅 창</strong> 버튼을 누릅니다.</span></li>
           </ol>
         </div>
         <div>
           <h3>운영 중 점검</h3>
           <ul class="feature-list">
-            <li><strong>매일 · 플로팅 창에서 확인</strong>메인 창을 ×로 숨겨도 새 기사와 처리 상태를 볼 수 있습니다. 항목을 누르면 메인 창에 해당 목록이 열립니다.</li>
-            <li><strong>매월 · 사용료와 백업</strong>
-              <span><strong>AI 사용료 점검</strong> · 번역·교정 서비스의 관리 화면에서 청구 금액과 사용 한도를 확인합니다.</span><br>
-              <span><strong>데이터 백업 시</strong> · <strong>도움말 → 데이터 폴더 열기</strong>를 누릅니다. 탐색기나 Finder는 열어 둔 채 편집실을 종료한 뒤, 데이터 폴더 전체를 별도 백업 위치에 복사합니다. WordPress에 올린 글과 사진도 함께 백업됩니다.</span>
-            </li>
-            <li><strong>조직 개편 시 · 용어표</strong>부서명 변경 내역을 미리 보고 적용합니다. 인명 표기표는 전체 명단으로 교체합니다.</li>
+            <li><strong>기사 확인</strong>매일 플로팅 창에서 새 기사와 처리 상태를 확인합니다. 항목을 누르면 메인 창에 해당 목록이 열립니다.</li>
+            <li><strong>사용료와 백업</strong>매월 AI 서비스의 청구 금액과 사용 한도를 확인합니다. 앱 데이터는 필요할 때 백업합니다.</li>
+            <li><strong>용어 관리</strong>조직 개편 시 부서명 변경 내역을 확인한 뒤 적용하고, 인명 표기표는 전체 명단으로 교체합니다. 기사 검토 중 확정해 저장한 명칭은 Excel로 내보낼 수 있습니다.</li>
           </ul>
         </div>
       </div>
       <div class="installation-footer">
-        <p class="small"><strong>메인 창 메뉴</strong> · <strong>파일</strong> 설정·종료 ｜ <strong>편집</strong> 실행 취소·복사·붙여넣기 ｜ <strong>보기</strong> 플로팅 창 켜기·끄기, 화면 확대·축소 ｜ <strong>도움말</strong> 사용 설명서, 시험용 WordPress 열기, 데이터·로그 폴더 열기<br>Mac에서는 <strong>설정</strong>과 <strong>종료</strong>가 화면 상단의 <strong>서강 기사 편집실</strong> 메뉴에 있습니다.</p>
-        <p class="return-path"><strong>설치 파일</strong> · <a href="https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.4" lang="en">GitHub Release v0.3.0-beta.4</a><br>Mac에서 키 없이 화면만 확인하려면 <strong>샘플 모드로 둘러보기</strong>를 선택합니다.</p>
+        <p class="small">메뉴 위치와 백업 방법은 앱의 <strong>도움말 → 사용 설명서</strong>에서 확인할 수 있습니다.</p>
+        <p class="return-path"><strong>설치 파일</strong> · <a href="https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.4" lang="en">GitHub Release v0.3.0-beta.4</a><br>Mac에서 API 키 없이 앱을 살펴보려면 <strong>샘플 모드로 둘러보기</strong>를 선택합니다.</p>
       </div>
     </section>
 
