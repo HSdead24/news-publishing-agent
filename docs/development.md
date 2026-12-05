@@ -2,9 +2,9 @@
 
 ## 제출 버전
 
-제출 실행본은 GitHub Release [v0.3.0-beta.3](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.3)의 Windows x64·Apple Silicon Mac ZIP입니다. Windows ZIP에 평가용 API 키가 포함됩니다. 제출 당시 코드를 확인하려면 같은 태그의 소스를 사용합니다. 이 버전부터 메인 창의 **×**는 창만 숨기고, 메뉴의 **종료**가 플로팅 창과 내장 서비스를 함께 닫습니다.
+제출 실행본은 GitHub Release [v0.3.0-beta.4](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.4)의 Windows x64·Apple Silicon Mac ZIP입니다. Windows ZIP에 평가용 API 키가 포함됩니다. 제출 당시 코드를 확인하려면 같은 태그의 소스를 사용합니다. 이 버전에는 첫 설정 저장 직후의 준비 안내와 **1차 번역 중**, **2차 교정 중** 단계 표시가 반영되어 있습니다.
 
-[v0.3.0-beta.2](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.2)(커밋 `6b07cf3`)에서 Windows 평가용 API 키를 추가했고, [v0.3.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.1)(커밋 `364e8ae`)에서 앱 안의 시험용 WordPress를 처음 포함했습니다.
+[v0.3.0-beta.3](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.3)(커밋 `9b6a4e0`)부터 메인 창의 **×**는 창만 숨기고, 메뉴의 **종료**가 플로팅 창과 내장 서비스를 함께 닫습니다. [v0.3.0-beta.2](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.2)(커밋 `6b07cf3`)에서 Windows 평가용 API 키를 추가했고, [v0.3.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.1)(커밋 `364e8ae`)에서 앱 안의 시험용 WordPress를 처음 포함했습니다.
 
 ## 코드 위치
 
