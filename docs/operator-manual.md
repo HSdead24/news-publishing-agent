@@ -85,7 +85,7 @@
 
 ## 3. 설치하기
 
-[공모전 제출 Release](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.1)에서 운영체제에 맞는 ZIP을 내려받습니다.
+[공모전 제출 Release](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.2)에서 운영체제에 맞는 ZIP을 내려받습니다.
 
 ### 필요한 것
 
