@@ -88,11 +88,14 @@ async function load() {
 }
 
 async function save(data) {
+  if (field('save').disabled) return;
   for (const button of form.querySelectorAll('button')) button.disabled = true;
-  report(status, '저장하는 중입니다.');
-  const result = await window.editorialDesktop.saveSettings(data);
-  if (!result.ok) {
-    report(status, result.message, true);
+  report(status, '앱을 준비하는 중입니다. 첫 실행은 약 1분 정도 걸릴 수 있습니다.');
+  try {
+    const result = await window.editorialDesktop.saveSettings(data);
+    if (!result.ok) throw new Error(result.message || '설정을 저장하지 못했습니다.');
+  } catch (error) {
+    report(status, error.message, true);
     for (const button of form.querySelectorAll('button')) button.disabled = false;
   }
 }

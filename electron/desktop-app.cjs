@@ -1,5 +1,6 @@
 // 서버를 품은 데스크톱 앱의 창·메뉴: 시작 화면 → 메인 창(웹앱) + 플로팅 창, 설정 창.
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { once } = require('node:events');
 const path = require('node:path');
 const embedded = require('./embedded.cjs');
 
@@ -67,33 +68,49 @@ function start({ setApi, panel }) {
     main.focus();
   }
 
-  function showStatus(state, message) {
+  async function showStatus(state, message, previousSettings) {
     if (!main) createMain();
-    void main.loadFile(path.join(__dirname, 'startup.html'), { query: { state, message } });
+    await main.loadFile(path.join(__dirname, 'startup.html'), { query: { state, message } });
+    if (quitting) return;
+    showMain();
+    if (previousSettings && settingsWindow === previousSettings) {
+      const closed = once(previousSettings, 'closed');
+      settingsWindow = undefined;
+      previousSettings.close();
+      await closed;
+    }
   }
 
-  async function launch() {
-    if (starting) return;
+  async function launch(previousSettings) {
+    if (starting || quitting) return;
     starting = true;
     panel.close();
     setApi(null);
     try {
       const settings = embedded.loadSettings();
+      const builtin = embedded.usesBuiltinWordPress(settings);
+      const serverMessage = '서버를 시작하는 중입니다. 처음 실행할 때는 1분 정도 걸릴 수 있습니다.';
+      await showStatus('loading', builtin
+        ? '시험용 WordPress를 준비하는 중입니다. 처음 실행할 때는 1분 정도 걸릴 수 있습니다.'
+        : serverMessage, previousSettings);
+      if (quitting) return;
       let site = null;
-      if (embedded.usesBuiltinWordPress(settings)) {
-        showStatus('loading', '시험용 WordPress를 준비하는 중입니다. 처음 실행할 때는 1분 정도 걸릴 수 있습니다.');
+      if (builtin) {
         site = await embedded.startWordPress();
+        if (quitting) return;
+        await showStatus('loading', serverMessage);
       } else {
         await embedded.stopWordPress();
       }
-      showStatus('loading', '서버를 시작하는 중입니다. 처음 실행할 때는 1분 정도 걸릴 수 있습니다.');
+      if (quitting) return;
       const { apiUrl } = await embedded.startServer(settings, site);
+      if (quitting) return;
       setApi(apiUrl);
       if (!main) createMain();
       await main.loadURL(`${embedded.WEB_ORIGIN}/`);
       panel.open();
     } catch (error) {
-      showStatus('error', error.message);
+      if (!quitting) await showStatus('error', error.message, previousSettings);
     } finally {
       starting = false;
     }
@@ -218,16 +235,13 @@ function start({ setApi, panel }) {
   });
   ipcMain.handle('desktop:settings-save', (event, values) => {
     if (!fromSettings(event)) return { ok: false, message: '' };
+    if (starting || quitting) return { ok: false, message: '앱이 준비된 뒤 다시 시도해 주세요.' };
     try {
       embedded.saveSettings(values);
     } catch (error) {
       return { ok: false, message: error.message };
     }
-    const window = settingsWindow;
-    settingsWindow = undefined; // closed 이벤트에서 앱을 끄지 않도록 먼저 떼어 낸다
-    if (!main) createMain();
-    window.close();
-    void launch();
+    void launch(settingsWindow);
     return { ok: true };
   });
 
