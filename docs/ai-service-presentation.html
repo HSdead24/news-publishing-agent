@@ -275,6 +275,7 @@
       align-items: start;
     }
     .manual-layout > div { min-width: 0; }
+    .installation-footer { display: grid; gap: .65cqw; }
     .manual-layout .step-list li { font-size: 1.31cqw; line-height: 1.46; padding-block: .69cqw; }
     .screenshot { display: grid; gap: .7cqw; align-content: start; }
     .capture {
@@ -297,15 +298,6 @@
       min-height: 0;
       object-fit: contain;
     }
-    .capture img[hidden], .capture .placeholder[hidden] { display: none; }
-    .capture .placeholder {
-      text-align: center;
-      padding: 1.6cqw;
-      color: var(--muted);
-      line-height: 1.55;
-    }
-    .capture .placeholder strong { display: block; color: var(--text); font-size: 1.55cqw; }
-    .capture .placeholder code { display: block; margin-top: .6cqw; font-size: 1.07cqw; }
     .screenshot figcaption { font-size: 1.15cqw; line-height: 1.4; color: var(--muted); }
     .manual-result .capture { aspect-ratio: 16 / 10; }
     .failure-note { margin-top: .78cqw; font-size: 1.16cqw; line-height: 1.45; color: var(--muted); }
@@ -527,14 +519,16 @@
             <li><strong>매일 · 플로팅 창에서 확인</strong>메인 창을 ×로 숨겨도 새 기사와 처리 상태를 볼 수 있습니다. 항목을 누르면 메인 창에 해당 목록이 열립니다.</li>
             <li><strong>매월 · 사용료와 백업</strong>
               <span><strong>AI 사용료 점검</strong> · 번역·교정 서비스의 관리 화면에서 청구 금액과 사용 한도를 확인합니다.</span><br>
-              <span><strong>데이터 백업 시</strong> · <strong>도움말 → 데이터 폴더 열기</strong>를 누릅니다. 탐색기나 Finder는 열어 둔 채 편집실을 종료한 뒤, 데이터 폴더 전체를 별도 백업 위치에 복사합니다. WordPress에 올린 글과 사진도 함께 백업됩니다.</span><br>
-              <span class="small">종료 메뉴 · Windows <strong>파일 → 종료</strong> / Mac <strong>서강 기사 편집실 → 종료</strong></span>
+              <span><strong>데이터 백업 시</strong> · <strong>도움말 → 데이터 폴더 열기</strong>를 누릅니다. 탐색기나 Finder는 열어 둔 채 편집실을 종료한 뒤, 데이터 폴더 전체를 별도 백업 위치에 복사합니다. WordPress에 올린 글과 사진도 함께 백업됩니다.</span>
             </li>
             <li><strong>조직 개편 시 · 용어표</strong>부서명 변경 내역을 미리 보고 적용합니다. 인명 표기표는 전체 명단으로 교체합니다.</li>
           </ul>
         </div>
       </div>
-      <p class="return-path"><strong>설치 파일</strong> · <a href="https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.3" lang="en">GitHub Release v0.3.0-beta.3</a><br>Mac에서 키 없이 화면만 확인하려면 <strong>샘플 모드로 둘러보기</strong>를 선택합니다.</p>
+      <div class="installation-footer">
+        <p class="small"><strong>메인 창 메뉴</strong> · <strong>파일</strong> 설정·종료 ｜ <strong>편집</strong> 실행 취소·복사·붙여넣기 ｜ <strong>보기</strong> 플로팅 창 켜기·끄기, 화면 확대·축소 ｜ <strong>도움말</strong> 사용 설명서, 시험용 WordPress 열기, 데이터·로그 폴더 열기<br>Mac에서는 <strong>설정</strong>과 <strong>종료</strong>가 화면 상단의 <strong>서강 기사 편집실</strong> 메뉴에 있습니다.</p>
+        <p class="return-path"><strong>설치 파일</strong> · <a href="https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.3" lang="en">GitHub Release v0.3.0-beta.3</a><br>Mac에서 키 없이 화면만 확인하려면 <strong>샘플 모드로 둘러보기</strong>를 선택합니다.</p>
+      </div>
     </section>
 
     <section class="slide" aria-labelledby="review-title"
@@ -552,9 +546,8 @@
           </ol>
         </div>
         <figure class="screenshot">
-          <div class="capture" data-image="assets/review.png">
-            <div class="placeholder"><strong>국문 원문 · 영문 초안 대조 화면</strong><code>assets/review.png</code></div>
-            <img alt="국문 원문과 영문 초안의 대조 편집 영역 및 명칭 확인 항목이 있는 담당자 화면" hidden>
+          <div class="capture">
+            <img src="assets/review.png" alt="국문 원문과 영문 초안을 나란히 보여 주는 기사 검토 화면">
           </div>
           <figcaption>국문 원문과 영문 초안을 나란히 보는 검토 화면</figcaption>
         </figure>
@@ -577,9 +570,8 @@
           <p class="failure-note">게시 실패 시 원인을 해결한 뒤 <strong>게시 재시도</strong>를 누릅니다. 시험용 WordPress 연결 오류라면 앱을 먼저 다시 실행합니다. 사이트 첫 화면은 <strong>도움말 → 시험용 WordPress 열기</strong>로 엽니다.</p>
         </div>
         <figure class="screenshot">
-          <div class="capture" data-image="assets/published.png">
-            <div class="placeholder"><strong>Sogang Editorial (Test WordPress)</strong><code>assets/published.png</code></div>
-            <img alt="시험용 WordPress에 게시된 영문 제목, 본문, 기사 사진과 캡션" hidden>
+          <div class="capture">
+            <img src="assets/published.png" alt="시험용 WordPress에 게시된 영문 제목, 본문, 기사 사진과 캡션">
           </div>
           <figcaption>게시글의 영문 제목·본문과 사진·캡션을 미리보기와 대조합니다.</figcaption>
         </figure>
@@ -698,16 +690,6 @@
     document.getElementById('next').addEventListener('click', () => goTo(current + 1));
     document.getElementById('fullscreen').addEventListener('click', toggleFullscreen);
     document.getElementById('notes').addEventListener('click', toggleNotes);
-
-    document.querySelectorAll('[data-image]').forEach((slot) => {
-      const screenshot = slot.querySelector('img');
-      const placeholder = slot.querySelector('.placeholder');
-      screenshot.addEventListener('load', () => {
-        screenshot.hidden = false;
-        placeholder.hidden = true;
-      });
-      screenshot.src = slot.dataset.image;
-    });
 
     updateProgress();
     updateCounter();

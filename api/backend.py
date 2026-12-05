@@ -22,8 +22,12 @@ from .services import Services
 
 log = get_logger("api")
 
-TRANSLATE_LABELS = {"collect": "기사를 가져오는 중", "translate": "번역 중 (Claude)",
-                    "proofread": "교정 중 (ChatGPT)", "assemble": "초안을 만드는 중"}
+TRANSLATE_LABELS = {
+    "collect": "기사 가져오는 중",
+    "translate": "1차 번역 중",
+    "proofread": "2차 교정 중",
+    "assemble": "검토용 초안 만드는 중",
+}
 
 
 class NotFound(LookupError):
@@ -423,7 +427,7 @@ class SampleBackend:
                 time.sleep(step)
                 if scenario == "fail" and key == "translate":
                     from translation.base import TranslateError
-                    raise TranslateError("rate_limit", "(샘플) Claude 사용 한도를 넘었습니다. 잠시 뒤 다시 시도하세요.")
+                    raise TranslateError("rate_limit", "(샘플) 번역 서비스의 사용 한도를 넘었습니다. 잠시 뒤 다시 시도하세요.")
             with self._lock:
                 self._drafts.add(article_id)
             return {"confirm_items": len(sample.draft(article_id)["confirm_items"])}
