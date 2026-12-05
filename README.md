@@ -4,11 +4,11 @@
 
 ## 제출 버전 실행
 
-[공모전 제출 Release `v0.3.0-beta.3`](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.3) · [같은 버전의 소스](https://github.com/HSdead24/news-publishing-agent/tree/v0.3.0-beta.3)
+[공모전 제출 Release `v0.3.0-beta.4`](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.4) · [같은 버전의 소스](https://github.com/HSdead24/news-publishing-agent/tree/v0.3.0-beta.4)
 
-1. Windows 10·11 x64에서는 [Windows ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.3/sogang-editorial-win32-x64.zip)을 받습니다. ZIP을 폴더째 풀고 그 안의 **`Sogang Editorial.exe`**를 실행합니다.
-2. Apple Silicon Mac에서는 [Mac ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.3/sogang-editorial-darwin-arm64.zip)을 받아 압축을 풀고 **Sogang Editorial** 앱을 엽니다.
-3. 첫 화면의 설정 창에서 **실제 모드**를 그대로 두고 **저장하고 시작**을 누릅니다.
+1. Windows 10·11 x64에서는 [Windows ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.4/sogang-editorial-win32-x64.zip)을 받습니다. ZIP을 폴더째 풀고 그 안의 **`Sogang Editorial.exe`**를 실행합니다.
+2. Apple Silicon Mac에서는 [Mac ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.4/sogang-editorial-darwin-arm64.zip)을 받아 압축을 풀고 **Sogang Editorial** 앱을 엽니다.
+3. 첫 화면의 설정 창에서 **실제 모드**를 그대로 두고 **저장하고 시작**을 누릅니다. 준비 안내가 표시되며, 첫 실행은 약 1분 정도 걸릴 수 있습니다.
    - **Windows 판**에는 평가 전용 API 키(OpenAI·Anthropic, 2027년 1월 3일까지)가 들어 있어 키를 입력하지 않아도 실제 기사를 번역할 수 있습니다. 한도를 넘었거나 실제 업무에 쓸 때는 설정에서 본인 키로 교체합니다.
    - **Mac 판**에는 평가용 키가 없습니다. 본인 API 키를 입력하거나, 키 없이 화면만 볼 때는 **샘플 모드로 둘러보기**를 선택합니다.
    - 게시는 앱 안의 시험용 WordPress로 되므로 WordPress 정보는 입력하지 않습니다.
@@ -29,7 +29,7 @@
 
 서강 기사 편집실의 기사 수집부터 영문 게시까지의 흐름, 공모전 필수 기능 대응, 사용 도구와 예상 운영비를 정리했습니다. 담당자용 운영 매뉴얼도 포함합니다.
 
-**최종 제출용 PDF 링크 추가 예정**
+[AI 서비스 소개자료 PDF](docs/소개자료.pdf)
 
 ## 소스에서 샘플 실행
 
