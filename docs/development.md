@@ -2,7 +2,9 @@
 
 ## 제출 버전
 
-제출 실행본은 GitHub Release [v0.3.0-beta.2](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.2)의 Windows x64·Apple Silicon Mac ZIP입니다(Windows ZIP에만 평가용 API 키 포함). 제출 당시 코드를 확인하려면 같은 태그의 소스를 사용합니다. 이전 Release [v0.3.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.1)(커밋 `364e8ae`)에는 평가용 API 키가 없고, [v0.2.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.2.0-beta.1)(커밋 `ba23f81`)에는 앱 안의 시험용 WordPress도 없습니다. 이후 수정은 현재 개발 브랜치에서 진행합니다.
+제출 실행본은 GitHub Release [v0.3.0-beta.3](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.3)의 Windows x64·Apple Silicon Mac ZIP입니다. Windows ZIP에 평가용 API 키가 포함됩니다. 제출 당시 코드를 확인하려면 같은 태그의 소스를 사용합니다. 이 버전부터 메인 창의 **×**는 창만 숨기고, 메뉴의 **종료**가 플로팅 창과 내장 서비스를 함께 닫습니다.
+
+[v0.3.0-beta.2](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.2)(커밋 `6b07cf3`)에서 Windows 평가용 API 키를 추가했고, [v0.3.0-beta.1](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.1)(커밋 `364e8ae`)에서 앱 안의 시험용 WordPress를 처음 포함했습니다.
 
 ## 코드 위치
 
@@ -59,6 +61,6 @@
 3. Windows 자동 빌드는 [desktop-windows 워크플로](../.github/workflows/desktop-windows.yml)의 수동 실행을 사용할 수 있습니다. 내장 서버(샘플 모드)와 시험용 WordPress가 Windows에서 켜지는지 점검하며, `v*` 태그의 빌드 결과를 그 태그의 Release에 첨부합니다.
    - 시험용 WordPress가 들어가 ZIP 크기가 늘었습니다(Mac 기준 145MB → 241MB, 설치 후 293MB → 616MB). WordPress Playground(GPL-2.0-or-later)와 WordPress 본체(GPL-2.0-or-later)의 고지는 앱의 `resources/wordpress/NOTICE.txt`에 넣습니다.
 4. **평가용 API 키(Windows 평가판):** `package-app`은 환경변수 `EDITORIAL_EVAL_OPENAI_KEY`, `EDITORIAL_EVAL_ANTHROPIC_KEY`(선택 `EDITORIAL_EVAL_EXPIRES`)가 있으면 앱의 `resources/evaluation.json`에 넣습니다. Windows 워크플로는 **버전 태그 빌드에만** 저장소 Secrets의 같은 이름 값을 넘깁니다(수동 실행·브랜치 빌드에는 넣지 않음). 앱은 담당자가 본인 키를 넣지 않은 단계에만 평가용 키를 쓰고, 그때 서버에 `EDITORIAL_EVAL_KEYS`(서비스 이름)를 넘겨 한도 초과·키 오류 문구에 '본인 키로 교체' 안내를 붙입니다. 파일의 base64는 숨김일 뿐 암호화가 아니므로, ZIP을 가진 사람은 키를 꺼낼 수 있습니다. 평가용으로 한도·기간을 건 키만 넣고, 평가가 끝나면 폐기합니다. Mac 빌드는 이 환경변수 없이 만듭니다.
-5. 다음 배포 때는 검증한 커밋을 새 버전 태그로 지정하고, 해당 태그에서 만든 ZIP을 Release에 연결합니다. Windows에서는 ZIP 전체를 풀어 **Sogang Editorial.exe**가 뜨는지 확인한 뒤 샘플 모드 및 진행상황·플로팅 창 이동을 점검합니다.
+5. 다음 배포 때는 검증한 커밋을 새 버전 태그로 지정하고, 해당 태그에서 만든 ZIP을 Release에 연결합니다. Windows와 Mac에서 ZIP을 풀어 앱을 실행하고, 샘플 모드로 메인 창의 **×**, 플로팅 창의 **신규 기사**·**승인 대기** 이동, 메뉴의 **종료**를 차례로 점검합니다.
 
 현행 사용자 흐름은 [담당자 운영 매뉴얼](operator-manual.md)에 정리했습니다.

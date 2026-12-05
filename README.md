@@ -4,14 +4,16 @@
 
 ## 제출 버전 실행
 
-[공모전 제출 Release `v0.3.0-beta.2`](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.2) · [같은 버전의 소스](https://github.com/HSdead24/news-publishing-agent/tree/v0.3.0-beta.2)
+[공모전 제출 Release `v0.3.0-beta.3`](https://github.com/HSdead24/news-publishing-agent/releases/tag/v0.3.0-beta.3) · [같은 버전의 소스](https://github.com/HSdead24/news-publishing-agent/tree/v0.3.0-beta.3)
 
-1. Windows 10·11 x64에서는 [Windows ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.2/sogang-editorial-win32-x64.zip)을 받습니다. ZIP을 폴더째 풀고 그 안의 **`Sogang Editorial.exe`**를 실행합니다.
-2. Apple Silicon Mac에서는 [Mac ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.2/sogang-editorial-darwin-arm64.zip)을 받아 압축을 풀고 **Sogang Editorial** 앱을 엽니다.
+1. Windows 10·11 x64에서는 [Windows ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.3/sogang-editorial-win32-x64.zip)을 받습니다. ZIP을 폴더째 풀고 그 안의 **`Sogang Editorial.exe`**를 실행합니다.
+2. Apple Silicon Mac에서는 [Mac ZIP](https://github.com/HSdead24/news-publishing-agent/releases/download/v0.3.0-beta.3/sogang-editorial-darwin-arm64.zip)을 받아 압축을 풀고 **Sogang Editorial** 앱을 엽니다.
 3. 첫 화면의 설정 창에서 **실제 모드**를 그대로 두고 **저장하고 시작**을 누릅니다.
    - **Windows 판**에는 평가 전용 API 키(OpenAI·Anthropic, 2027년 1월 3일까지)가 들어 있어 키를 입력하지 않아도 실제 기사를 번역할 수 있습니다. 한도를 넘었거나 실제 업무에 쓸 때는 설정에서 본인 키로 교체합니다.
    - **Mac 판**에는 평가용 키가 없습니다. 본인 API 키를 입력하거나, 키 없이 화면만 볼 때는 **샘플 모드로 둘러보기**를 선택합니다.
    - 게시는 앱 안의 시험용 WordPress로 되므로 WordPress 정보는 입력하지 않습니다.
+
+메인 창의 **×**를 누르면 창이 숨겨지고 플로팅 창은 계속 작동합니다. 플로팅 창에서 항목을 누르면 메인 창이 다시 열립니다. 앱을 완전히 끝내려면 Windows는 **파일 → 종료**, Mac은 **서강 기사 편집실 → 종료**를 선택합니다.
 
 [담당자 운영 매뉴얼](docs/operator-manual.md)에서 설치, 초기 설정, 기사 처리, 장애 대응과 인수인계 방법을 확인할 수 있습니다.
 
@@ -21,7 +23,7 @@
 
 게시할 WordPress는 기본으로 **앱 안의 시험용 WordPress**를 씁니다. 앱이 이 PC 안에서 WordPress를 함께 켜고 게시 계정까지 연결하므로 WordPress 주소·계정·비밀번호를 입력하지 않아도 되고, 게시한 글은 **게시된 기사 보기**로 브라우저에서 확인합니다. 운영 중인 다른 WordPress에 게시할 때만 **다른 WordPress 사이트**를 골라 URL·게시 계정·애플리케이션 비밀번호를 입력하고 **연결 확인**을 누릅니다.
 
-기본 모델 조합의 AI 사용료는 기사당 약 **US$0.06**, 월 24건 기준 약 **US$1.5**로 추정합니다. 실제 비용은 모델·기사 길이·재시도 횟수에 따라 달라집니다.
+기본 모델로 기사 1건을 처리한 사용량을 기준으로 번역·교정 비용은 기사당 약 **US$0.055**, 월 23건 기준 약 **US$1.26**으로 추정합니다. 월 23건은 2025년 서강 뉴스·서강 피플·연구 성과 총 274건의 월평균을 반올림한 값입니다. 실제 비용은 모델·기사 길이·재시도 횟수에 따라 달라집니다.
 
 ## 공모전 제출용 AI 서비스 소개자료
 
